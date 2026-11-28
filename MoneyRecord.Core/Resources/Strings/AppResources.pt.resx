@@ -3685,4 +3685,25 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Não foi possível acessar a pasta compartilhada. Verifique se ela ainda existe e se o app pode usá-la, e escolha-a novamente.</value>
   </data>
+  <data name="SyncReceiptsTitle" xml:space="preserve">
+    <value>Arquivos de recibos</value>
+  </data>
+  <data name="SyncReceiptsHint" xml:space="preserve">
+    <value>Envie as fotos e PDFs de recibos deste dispositivo para os seus outros dispositivos e baixe os deles ao abrir um recibo. Arquivos de até 10 MB, criptografados com a chave de sincronização. Desativado por padrão; cada dispositivo decide.</value>
+  </data>
+  <data name="ReceiptDownload" xml:space="preserve">
+    <value>Baixar</value>
+  </data>
+  <data name="ReceiptDownloading" xml:space="preserve">
+    <value>Baixando recibo…</value>
+  </data>
+  <data name="ReceiptTooLarge" xml:space="preserve">
+    <value>Grande demais para sincronizar (mais de 10 MB)</value>
+  </data>
+  <data name="ReceiptSyncOff" xml:space="preserve">
+    <value>Ative os arquivos de recibos na tela Sincronização para baixar este recibo.</value>
+  </data>
+  <data name="ReceiptUnavailable" xml:space="preserve">
+    <value>Este recibo ainda não foi encontrado. Sincronize no dispositivo que o tem e tente de novo.</value>
+  </data>
 </root>

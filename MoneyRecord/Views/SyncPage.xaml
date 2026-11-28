@@ -59,6 +59,18 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- Receipt files: off by default; each device chooses -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding ShowDevices}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <Label Text="{ext:Localize SyncReceiptsTitle}" FontSize="18" FontAttributes="Bold" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding ReceiptSync}" VerticalOptions="Center"
+                                SemanticProperties.Description="{ext:Localize SyncReceiptsTitle}" />
+                    </Grid>
+                    <Label Text="{ext:Localize SyncReceiptsHint}" FontSize="14" TextColor="{AppThemeBinding Light=#666666, Dark=#AAAAAA}" />
+                </VerticalStackLayout>
+            </Border>
+
             <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowDevices}">
                 <Label Text="{ext:Localize SyncDevices}" FontSize="18" FontAttributes="Bold" />
                 <CollectionView ItemsSource="{Binding Peers}" SelectionMode="None">

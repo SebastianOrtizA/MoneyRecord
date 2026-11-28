@@ -196,6 +196,7 @@ namespace MoneyRecord
 #endif
             builder.Services.AddSingleton<SyncStateService>();
             builder.Services.AddSingleton<ISyncService, SyncService>();
+            builder.Services.AddSingleton<IReceiptDownloader, ReceiptDownloader>();
 
             // The app PIN (hash + lockout in secure storage): Android only for now, like the app lock
 #if ANDROID

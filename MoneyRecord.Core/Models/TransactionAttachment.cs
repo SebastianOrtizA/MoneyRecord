@@ -36,6 +36,14 @@ namespace MoneyRecord.Models
 
         public long SizeBytes { get; set; }
 
+        /// <summary>The row came by sync and its file is not on this device yet (it is fetched when opened).</summary>
+        [Ignore, System.Text.Json.Serialization.JsonIgnore]
+        public bool IsMissingHere => string.IsNullOrEmpty(Path) && !string.IsNullOrEmpty(ContentHash);
+
+        /// <summary>Missing here and over the sync size limit: the file stays on the device that has it.</summary>
+        [Ignore, System.Text.Json.Serialization.JsonIgnore]
+        public bool IsTooLarge => IsMissingHere && SizeBytes > 10 * 1024 * 1024;
+
         [Ignore, System.Text.Json.Serialization.JsonIgnore]
         public bool IsPhoto => Kind == AttachmentKind.Photo;
 

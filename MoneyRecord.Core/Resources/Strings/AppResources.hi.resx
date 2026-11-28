@@ -3683,4 +3683,25 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>साझा फ़ोल्डर तक नहीं पहुँचा जा सकता। जाँचें कि वह अब भी मौजूद है और ऐप उसका उपयोग कर सकता है, फिर उसे दोबारा चुनें।</value>
   </data>
+  <data name="SyncReceiptsTitle" xml:space="preserve">
+    <value>रसीद की फ़ाइलें</value>
+  </data>
+  <data name="SyncReceiptsHint" xml:space="preserve">
+    <value>इस डिवाइस की रसीदों की फ़ोटो और PDF अपने दूसरे डिवाइस पर भेजें, और रसीद खोलने पर उनकी फ़ाइलें पाएँ। 10 MB तक की फ़ाइलें, सिंक कुंजी से एन्क्रिप्टेड। डिफ़ॉल्ट रूप से बंद; हर डिवाइस खुद चुनता है।</value>
+  </data>
+  <data name="ReceiptDownload" xml:space="preserve">
+    <value>डाउनलोड</value>
+  </data>
+  <data name="ReceiptDownloading" xml:space="preserve">
+    <value>रसीद डाउनलोड हो रही है…</value>
+  </data>
+  <data name="ReceiptTooLarge" xml:space="preserve">
+    <value>सिंक के लिए बहुत बड़ी (10 MB से ऊपर)</value>
+  </data>
+  <data name="ReceiptSyncOff" xml:space="preserve">
+    <value>इस रसीद को डाउनलोड करने के लिए सिंक स्क्रीन पर रसीद फ़ाइलें चालू करें।</value>
+  </data>
+  <data name="ReceiptUnavailable" xml:space="preserve">
+    <value>यह रसीद अभी नहीं मिली। जिस डिवाइस पर यह है वहाँ सिंक करें, फिर दोबारा कोशिश करें।</value>
+  </data>
 </root>

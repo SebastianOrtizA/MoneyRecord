@@ -3683,4 +3683,25 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Paylaşılan klasöre ulaşılamıyor. Klasörün hâlâ var olduğunu ve uygulamanın kullanabildiğini kontrol edip yeniden seçin.</value>
   </data>
+  <data name="SyncReceiptsTitle" xml:space="preserve">
+    <value>Fiş dosyaları</value>
+  </data>
+  <data name="SyncReceiptsHint" xml:space="preserve">
+    <value>Bu cihazın fiş fotoğraflarını ve PDF'lerini diğer cihazlarına gönder, bir fişi açtığında onlarınkini getir. 10 MB'a kadar dosyalar, eşitleme anahtarıyla şifrelenir. Varsayılan olarak kapalı; her cihaz kendi seçer.</value>
+  </data>
+  <data name="ReceiptDownload" xml:space="preserve">
+    <value>İndir</value>
+  </data>
+  <data name="ReceiptDownloading" xml:space="preserve">
+    <value>Fiş indiriliyor…</value>
+  </data>
+  <data name="ReceiptTooLarge" xml:space="preserve">
+    <value>Eşitlemek için çok büyük (10 MB üzeri)</value>
+  </data>
+  <data name="ReceiptSyncOff" xml:space="preserve">
+    <value>Bu fişi indirmek için Eşitleme ekranında fiş dosyalarını aç.</value>
+  </data>
+  <data name="ReceiptUnavailable" xml:space="preserve">
+    <value>Bu fiş henüz bulunamıyor. Onu içeren cihazda eşitle, sonra tekrar dene.</value>
+  </data>
 </root>

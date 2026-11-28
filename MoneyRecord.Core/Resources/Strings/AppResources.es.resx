@@ -3734,4 +3734,25 @@ Se moverán {1} transacción(es) y {2} regla(s) recurrente(s) a '{3}'.</value>
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>No se puede acceder a la carpeta compartida. Comprueba que sigue existiendo y que la app puede usarla, y vuelve a elegirla.</value>
   </data>
+  <data name="SyncReceiptsTitle" xml:space="preserve">
+    <value>Archivos de recibos</value>
+  </data>
+  <data name="SyncReceiptsHint" xml:space="preserve">
+    <value>Envía las fotos y PDF de recibos de este dispositivo a tus otros dispositivos y descarga los suyos al abrir un recibo. Archivos de hasta 10 MB, cifrados con la clave de sincronización. Desactivado por defecto; cada dispositivo decide.</value>
+  </data>
+  <data name="ReceiptDownload" xml:space="preserve">
+    <value>Descargar</value>
+  </data>
+  <data name="ReceiptDownloading" xml:space="preserve">
+    <value>Descargando recibo…</value>
+  </data>
+  <data name="ReceiptTooLarge" xml:space="preserve">
+    <value>Demasiado grande para sincronizar (más de 10 MB)</value>
+  </data>
+  <data name="ReceiptSyncOff" xml:space="preserve">
+    <value>Activa los archivos de recibos en la pantalla Sincronización para descargar este recibo.</value>
+  </data>
+  <data name="ReceiptUnavailable" xml:space="preserve">
+    <value>Aún no se encuentra este recibo. Sincroniza en el dispositivo que lo tiene y vuelve a intentarlo.</value>
+  </data>
 </root>

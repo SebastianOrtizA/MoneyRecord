@@ -10474,5 +10474,68 @@ namespace MoneyRecord.Resources.Strings {
                 return ResourceManager.GetString("SyncFolderUnavailable", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string like SyncReceiptsTitle.
+        /// </summary>
+        public static string SyncReceiptsTitle {
+            get {
+                return ResourceManager.GetString("SyncReceiptsTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string like SyncReceiptsHint.
+        /// </summary>
+        public static string SyncReceiptsHint {
+            get {
+                return ResourceManager.GetString("SyncReceiptsHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string like ReceiptDownload.
+        /// </summary>
+        public static string ReceiptDownload {
+            get {
+                return ResourceManager.GetString("ReceiptDownload", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string like ReceiptDownloading.
+        /// </summary>
+        public static string ReceiptDownloading {
+            get {
+                return ResourceManager.GetString("ReceiptDownloading", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string like ReceiptTooLarge.
+        /// </summary>
+        public static string ReceiptTooLarge {
+            get {
+                return ResourceManager.GetString("ReceiptTooLarge", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string like ReceiptSyncOff.
+        /// </summary>
+        public static string ReceiptSyncOff {
+            get {
+                return ResourceManager.GetString("ReceiptSyncOff", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string like ReceiptUnavailable.
+        /// </summary>
+        public static string ReceiptUnavailable {
+            get {
+                return ResourceManager.GetString("ReceiptUnavailable", resourceCulture);
+            }
+        }
     }
 }

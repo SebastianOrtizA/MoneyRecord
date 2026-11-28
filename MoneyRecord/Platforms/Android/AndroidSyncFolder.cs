@@ -90,10 +90,12 @@ namespace MoneyRecord.Platforms.Android
         /// The store over the tree. Listings are cached for the life of the store (one sync run): a provider like Drive is slow to list,
         /// and a run reads each folder once. A file is written under a temporary name and renamed, so a reader never sees half of it.
         /// </summary>
-        private sealed class SafSyncStore(Uri tree) : IPrunableSyncStore
+        private sealed class SafSyncStore(Uri tree) : IPrunableSyncStore, IBlobStore
         {
             private const string Extension = ".chg";
             private const string TempSuffix = ".tmp";
+            private const string BlobFolder = "_blobs";
+            private const string BlobExtension = ".blob";
 
             private record Entry(string Id, string Name, bool IsDirectory);
 
@@ -145,7 +147,7 @@ namespace MoneyRecord.Platforms.Android
 
             private IReadOnlyList<string> Devices() =>
                 Root(create: false) is { } root
-                    ? List(root).Where(e => e.IsDirectory).Select(e => e.Name).ToList()
+                    ? List(root).Where(e => e.IsDirectory && e.Name != BlobFolder).Select(e => e.Name).ToList()
                     : [];
 
             public Task<IReadOnlyList<long>> SeqsAsync(string deviceId) => Task.Run<IReadOnlyList<long>>(() => Seqs(deviceId).Order().ToList());
@@ -180,6 +182,61 @@ namespace MoneyRecord.Platforms.Android
             }
 
             private static string NameOf(long seq) => $"{seq:D8}{Extension}";
+
+            // ---- Receipt blobs: <root>/_blobs/<hash>.blob (the name is checked: it becomes a file name) ----
+
+            private static string BlobNameOf(string hash) =>
+                SyncBlobs.IsHash(hash) ? hash + BlobExtension : throw new ArgumentException("Not a blob name.", nameof(hash));
+
+            private Entry? FindBlob(string hash, bool create)
+            {
+                var name = BlobNameOf(hash);
+                if (Root(create) is not { } root || Folder(root, BlobFolder, create) is not { } blobs)
+                    return null;
+                return List(blobs).FirstOrDefault(e => !e.IsDirectory && e.Name == name);
+            }
+
+            public Task<bool> HasAsync(string hash) => Task.Run(() => FindBlob(hash, create: false) != null);
+
+            public Task<byte[]?> ReadBlobAsync(string hash) => Task.Run(() =>
+            {
+                if (FindBlob(hash, create: false) is not { } file)
+                    return null;
+                using var input = Resolver.OpenInputStream(DocumentUri(tree, file.Id)) ?? throw new IOException("The sync folder can't read a file");
+                using var memory = new MemoryStream();
+                input.CopyTo(memory);
+                return (byte[]?)memory.ToArray();
+            });
+
+            public Task WriteBlobAsync(string hash, byte[] sealedBlob) => Task.Run(() =>
+            {
+                if (FindBlob(hash, create: true) != null)
+                    return; // a blob is named by its content: the same name is the same file
+                var name = BlobNameOf(hash);
+                var folder = Folder(Root(create: true)!, BlobFolder, create: true)!;
+                var temp = DocumentsContract.CreateDocument(Resolver, DocumentUri(tree, folder), "application/octet-stream", name + TempSuffix)
+                    ?? throw new IOException("The sync folder refused a new file");
+                try
+                {
+                    using (var output = Resolver.OpenOutputStream(temp, "w") ?? throw new IOException("The sync folder can't write a file"))
+                        output.Write(sealedBlob, 0, sealedBlob.Length);
+                    if (DocumentsContract.RenameDocument(Resolver, temp, name) == null)
+                        throw new IOException("The sync folder can't rename a file");
+                }
+                catch
+                {
+                    try
+                    {
+                        DocumentsContract.DeleteDocument(Resolver, temp);
+                    }
+                    catch (Exception)
+                    {
+                        // A leftover ".tmp" is never read
+                    }
+                    throw;
+                }
+                _listings.Remove(folder);
+            });
 
             private byte[]? Read(string deviceId, long seq)
             {

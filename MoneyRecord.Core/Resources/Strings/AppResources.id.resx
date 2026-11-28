@@ -3685,4 +3685,25 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Folder bersama tidak dapat diakses. Pastikan folder masih ada dan aplikasi boleh menggunakannya, lalu pilih lagi.</value>
   </data>
+  <data name="SyncReceiptsTitle" xml:space="preserve">
+    <value>File struk</value>
+  </data>
+  <data name="SyncReceiptsHint" xml:space="preserve">
+    <value>Kirim foto dan PDF struk perangkat ini ke perangkat lain, dan ambil milik mereka saat kamu membuka struk. File hingga 10 MB, dienkripsi dengan kunci sinkronisasi. Mati secara default; tiap perangkat memilih sendiri.</value>
+  </data>
+  <data name="ReceiptDownload" xml:space="preserve">
+    <value>Unduh</value>
+  </data>
+  <data name="ReceiptDownloading" xml:space="preserve">
+    <value>Mengunduh struk…</value>
+  </data>
+  <data name="ReceiptTooLarge" xml:space="preserve">
+    <value>Terlalu besar untuk disinkronkan (di atas 10 MB)</value>
+  </data>
+  <data name="ReceiptSyncOff" xml:space="preserve">
+    <value>Aktifkan file struk di layar Sinkronisasi untuk mengunduh struk ini.</value>
+  </data>
+  <data name="ReceiptUnavailable" xml:space="preserve">
+    <value>Struk ini belum ditemukan. Sinkronkan di perangkat yang memilikinya, lalu coba lagi.</value>
+  </data>
 </root>

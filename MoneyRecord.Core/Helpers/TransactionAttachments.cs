@@ -35,7 +35,10 @@ namespace MoneyRecord.Helpers
                         Path = attachment.Path,
                         Kind = attachment.Kind,
                         Name = attachment.Name,
-                        AddedDate = attachment.AddedDate
+                        AddedDate = attachment.AddedDate,
+                        // A receipt that is not on this device yet keeps its name for the other devices
+                        ContentHash = attachment.ContentHash,
+                        SizeBytes = attachment.SizeBytes
                     });
                 }
 
