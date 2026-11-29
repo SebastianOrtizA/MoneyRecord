@@ -62,6 +62,21 @@ public sealed class LanSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AnOpenSession_StopsBeingServed_WhenItsDeviceIsRemoved_AndNeverGetsTheNewKey()
+    {
+        var (session, _, _) = await LanSyncSession.PairAsync(Offer(), "phone", "Phone", default);
+        await using var _ = session;
+        (await session.KeysAsync()).Should().ContainSingle().Which.Should().Equal(_key);
+
+        _registry.Devices.Clear(); // removed at the computer, while the connection is open
+        _server.SetKeys([SyncCrypto.NewKey(), _key]);
+
+        (await session.KeysAsync()).Should().BeNull("the removed device is refused, not told the new key");
+        var list = () => session.DevicesAsync();
+        await list.Should().ThrowAsync<LanSyncException>();
+    }
+
+    [Fact]
     public async Task ACode_WorksOnce()
     {
         var info = Offer();

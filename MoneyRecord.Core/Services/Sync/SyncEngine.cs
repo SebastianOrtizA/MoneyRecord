@@ -13,7 +13,7 @@ namespace MoneyRecord.Services.Sync
     /// uses is undone everywhere, and a row that arrives for a deleted parent brings the parent back; a file whose rows have not
     /// arrived yet waits. See the Stage 26.0 prototype tests for the reasoning, and <see cref="SyncStores"/> for moving files.
     /// </summary>
-    public sealed class SyncEngine(DatabaseInitializer database, SyncStateService state, byte[] key, TimeProvider? time = null)
+    public sealed class SyncEngine(DatabaseInitializer database, SyncStateService state, byte[] key, TimeProvider? time = null, IReadOnlyList<byte[]>? previousKeys = null)
     {
         public const int FormatVersion = 1;
         private readonly TimeProvider _time = time ?? TimeProvider.System;
@@ -210,7 +210,7 @@ namespace MoneyRecord.Services.Sync
         private byte[] Encode(string name, SyncBatch batch) => SyncCrypto.Seal(key, name, JsonSerializer.SerializeToUtf8Bytes(batch));
 
         private SyncBatch Decode(string name, byte[] data) =>
-            JsonSerializer.Deserialize<SyncBatch>(SyncCrypto.Open(key, name, data))!;
+            JsonSerializer.Deserialize<SyncBatch>(SyncCrypto.Open([key, .. previousKeys ?? []], name, data))!;
 
         private async Task<SyncState> StateRow()
         {

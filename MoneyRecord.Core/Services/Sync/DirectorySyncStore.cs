@@ -7,7 +7,7 @@ namespace MoneyRecord.Services.Sync
     /// A file is written under a temporary name and renamed, so a reader never sees half of it; files that do not follow the
     /// naming (a sync tool's "name (1).chg" copy) are ignored.
     /// </summary>
-    public sealed class DirectorySyncStore(string root) : IPrunableSyncStore, IBlobStore
+    public sealed class DirectorySyncStore(string root) : IPrunableSyncStore, IListableBlobStore
     {
         private const string Extension = ".chg";
 
@@ -69,6 +69,14 @@ namespace MoneyRecord.Services.Sync
         {
             var file = BlobOf(hash);
             return Task.FromResult(File.Exists(file) ? File.ReadAllBytes(file) : null);
+        }
+
+        public Task<IReadOnlyList<string>> HashesAsync()
+        {
+            var folder = Path.Combine(root, BlobFolder);
+            return Task.FromResult<IReadOnlyList<string>>(Directory.Exists(folder)
+                ? Directory.GetFiles(folder, "*.blob").Select(f => Path.GetFileNameWithoutExtension(f)).Where(SyncBlobs.IsHash).ToList()
+                : []);
         }
 
         public Task WriteBlobAsync(string hash, byte[] sealedBlob)

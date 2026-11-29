@@ -3685,6 +3685,9 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Não foi possível acessar a pasta compartilhada. Verifique se ela ainda existe e se o app pode usá-la, e escolha-a novamente.</value>
   </data>
+  <data name="SyncKeyChanged" xml:space="preserve">
+    <value>O computador mudou a chave de sincronizaÃ§Ã£o ao remover um dispositivo. Conecte-se uma vez Ã  sua rede domÃ©stica para que este dispositivo receba a nova chave e sincronize novamente.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>Arquivos de recibos</value>
   </data>

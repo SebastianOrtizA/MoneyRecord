@@ -16,6 +16,9 @@ namespace MoneyRecord.Services.Sync
         /// <summary>The 256-bit sync key (it encrypts the change files), base64.</summary>
         public string Key { get; set; } = "";
 
+        /// <summary>Keys from before a rotation (newest first), base64: files sealed with them still open until every device is on the new key.</summary>
+        public List<string> PreviousKeys { get; set; } = [];
+
         /// <summary>This device's own secret for signing in to the device it paired with, base64; empty on the listening side.</summary>
         public string AuthSecret { get; set; } = "";
 

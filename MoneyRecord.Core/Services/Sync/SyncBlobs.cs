@@ -22,6 +22,12 @@ namespace MoneyRecord.Services.Sync
         Task WriteBlobAsync(string hash, byte[] sealedBlob);
     }
 
+    /// <summary>A blob store that can say what it holds (re-sealing after a key rotation); its <c>WriteBlobAsync</c> replaces a blob.</summary>
+    public interface IListableBlobStore : IBlobStore
+    {
+        Task<IReadOnlyList<string>> HashesAsync();
+    }
+
     public static class SyncBlobs
     {
         /// <summary>The largest receipt file that travels; a larger one stays on its device (the owner's choice).</summary>
@@ -41,11 +47,14 @@ namespace MoneyRecord.Services.Sync
         public static byte[] Seal(byte[] key, string hash, byte[] plain) => SyncCrypto.Seal(key, NameOf(hash), plain);
 
         /// <summary>The file, or null when the blob is not what its name says (another key, another name, damaged, a different file).</summary>
-        public static byte[]? Open(byte[] key, string hash, byte[] sealedBlob)
+        public static byte[]? Open(byte[] key, string hash, byte[] sealedBlob) => Open([key], hash, sealedBlob);
+
+        /// <summary>As <see cref="Open(byte[], string, byte[])"/>, with the current key first and the keys from before a rotation after it.</summary>
+        public static byte[]? Open(IReadOnlyList<byte[]> keys, string hash, byte[] sealedBlob)
         {
             try
             {
-                var plain = SyncCrypto.Open(key, NameOf(hash), sealedBlob);
+                var plain = SyncCrypto.Open(keys, NameOf(hash), sealedBlob);
                 return plain.Length <= MaxBytes && HashOf(plain) == hash ? plain : null;
             }
             catch (CryptographicException)
@@ -137,7 +146,9 @@ namespace MoneyRecord.Services.Sync
         /// The receipt file with this hash from the first store that has it, or null. A store that cannot be reached or holds something
         /// that is not the file is passed over.
         /// </summary>
-        public static async Task<byte[]?> FetchAsync(byte[] key, string hash, IEnumerable<IBlobStore> sources)
+        public static Task<byte[]?> FetchAsync(byte[] key, string hash, IEnumerable<IBlobStore> sources) => FetchAsync([key], hash, sources);
+
+        public static async Task<byte[]?> FetchAsync(IReadOnlyList<byte[]> keys, string hash, IEnumerable<IBlobStore> sources)
         {
             if (!IsHash(hash))
                 return null;
@@ -145,7 +156,7 @@ namespace MoneyRecord.Services.Sync
             {
                 try
                 {
-                    if (await source.ReadBlobAsync(hash) is { } sealedBlob && Open(key, hash, sealedBlob) is { } plain)
+                    if (await source.ReadBlobAsync(hash) is { } sealedBlob && Open(keys, hash, sealedBlob) is { } plain)
                         return plain;
                 }
                 catch (Exception ex) when (ex is LanSyncException or IOException or UnauthorizedAccessException)

@@ -3683,6 +3683,9 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Paylaşılan klasöre ulaşılamıyor. Klasörün hâlâ var olduğunu ve uygulamanın kullanabildiğini kontrol edip yeniden seçin.</value>
   </data>
+  <data name="SyncKeyChanged" xml:space="preserve">
+    <value>Bir cihaz kaldÄ±rÄ±ldÄ±ktan sonra bilgisayar eÅŸzamanlama anahtarÄ±nÄ± deÄŸiÅŸtirdi. Bu cihazÄ±n yeni anahtarÄ± alabilmesi iÃ§in bir kez ev aÄŸÄ±nÄ±za baÄŸlanÄ±n, ardÄ±ndan tekrar eÅŸzamanlayÄ±n.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>Fiş dosyaları</value>
   </data>
