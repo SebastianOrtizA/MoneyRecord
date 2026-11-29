@@ -2832,7 +2832,7 @@ Se moverán {1} transacción(es) y {2} regla(s) recurrente(s) a '{3}'.</value>
     <value>¿Eliminar «{0}»? Las transferencias que registró se quedan.</value>
   </data>
   <data name="ChallengeJustMark" xml:space="preserve">
-    <value>Solo marcar el dÃ­a</value>
+    <value>Solo marcar el día</value>
   </data>
   <data name="ChallengeRemainingOnly" xml:space="preserve">
     <value>Solo pendientes</value>
@@ -2892,7 +2892,7 @@ Se moverán {1} transacción(es) y {2} regla(s) recurrente(s) a '{3}'.</value>
     <value>pendiente</value>
   </data>
   <data name="FailedToUpdateChallenge" xml:space="preserve">
-    <value>No se pudo actualizar el dÃ­a</value>
+    <value>No se pudo actualizar el día</value>
   </data>
   <data name="ChallengeAccountsHint" xml:space="preserve">
     <value>Si se elige, al marcar un día se pregunta de dónde sale el dinero y se mueve aquí: una transferencia entre cuentas, o dinero sacado de un bolsillo o apartado en uno.</value>
@@ -3735,7 +3735,7 @@ Se moverán {1} transacción(es) y {2} regla(s) recurrente(s) a '{3}'.</value>
     <value>No se puede acceder a la carpeta compartida. Comprueba que sigue existiendo y que la app puede usarla, y vuelve a elegirla.</value>
   </data>
   <data name="SyncKeyChanged" xml:space="preserve">
-    <value>El ordenador cambiÃ³ la clave de sincronizaciÃ³n al quitar un dispositivo. ConÃ©ctate una vez a tu red domÃ©stica para que este dispositivo obtenga la nueva clave y vuelve a sincronizar.</value>
+    <value>El ordenador cambió la clave de sincronización al quitar un dispositivo. Conéctate una vez a tu red doméstica para que este dispositivo obtenga la nueva clave y vuelve a sincronizar.</value>
   </data>
   <data name="SyncClockSkew" xml:space="preserve">
     <value>El reloj de {0} difiere unos {1} min del de este dispositivo. Activa la fecha y hora automáticas en ambos, o los cambios antiguos pueden imponerse a los nuevos.</value>

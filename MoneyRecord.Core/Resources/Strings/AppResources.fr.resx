@@ -3685,7 +3685,7 @@
     <value>Le dossier partagé est inaccessible. Vérifiez qu'il existe toujours et que l'appli peut l'utiliser, puis choisissez-le à nouveau.</value>
   </data>
   <data name="SyncKeyChanged" xml:space="preserve">
-    <value>L'ordinateur a changÃ© la clÃ© de synchronisation aprÃ¨s la suppression d'un appareil. Connectez-vous une fois Ã  votre rÃ©seau domestique pour que cet appareil reÃ§oive la nouvelle clÃ©, puis synchronisez Ã  nouveau.</value>
+    <value>L'ordinateur a changé la clé de synchronisation après la suppression d'un appareil. Connectez-vous une fois à votre réseau domestique pour que cet appareil reçoive la nouvelle clé, puis synchronisez à nouveau.</value>
   </data>
   <data name="SyncClockSkew" xml:space="preserve">
     <value>L'horloge de {0} diffère d'environ {1} min de celle de cet appareil. Activez la date et l'heure automatiques sur les deux, sinon d'anciennes modifications peuvent l'emporter sur les récentes.</value>

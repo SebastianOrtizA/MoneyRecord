@@ -3684,7 +3684,7 @@
     <value>Impossibile raggiungere la cartella condivisa. Controlla che esista ancora e che l'app possa usarla, poi sceglila di nuovo.</value>
   </data>
   <data name="SyncKeyChanged" xml:space="preserve">
-    <value>Il computer ha cambiato la chiave di sincronizzazione dopo la rimozione di un dispositivo. Collegati una volta alla rete di casa affinchÃ© questo dispositivo riceva la nuova chiave, poi sincronizza di nuovo.</value>
+    <value>Il computer ha cambiato la chiave di sincronizzazione dopo la rimozione di un dispositivo. Collegati una volta alla rete di casa affinché questo dispositivo riceva la nuova chiave, poi sincronizza di nuovo.</value>
   </data>
   <data name="SyncClockSkew" xml:space="preserve">
     <value>L'orologio di {0} differisce di circa {1} min da quello di questo dispositivo. Attiva data e ora automatiche su entrambi, altrimenti le modifiche vecchie possono prevalere su quelle nuove.</value>

@@ -52,6 +52,17 @@ public partial class ResourceParityTests
         Translation(code).Where(e => string.IsNullOrWhiteSpace(e.Value)).Select(e => e.Key).Should().BeEmpty();
     }
 
+    /// <summary>A UTF-8 file read as Windows-1252 and saved again shows "Ã¼" for "ü": a lead-byte letter followed by a continuation byte shown as a symbol.</summary>
+    [GeneratedRegex("[\\u00C2\\u00C3\\u00D0\\u00D1\\u00E0-\\u00E2][\\u0080-\\u00BF\\u0152-\\u0192\\u02C6-\\u02DC\\u2013-\\u203A\\u20AC\\u2122]")]
+    private static partial Regex DoubleEncoded();
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void TranslationsAreNotDoubleEncoded(string code)
+    {
+        Translation(code).Where(e => DoubleEncoded().IsMatch(e.Value)).Select(e => e.Key).Should().BeEmpty();
+    }
+
     [Theory]
     [MemberData(nameof(Languages))]
     public void TranslationsUseTheSamePlaceholders(string code)
