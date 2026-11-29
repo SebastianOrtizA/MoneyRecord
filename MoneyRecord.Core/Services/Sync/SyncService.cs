@@ -410,6 +410,7 @@ namespace MoneyRecord.Services.Sync
                 var outcome = SyncOutcome.Done;
                 var reached = new List<string>();
                 var moved = new Dictionary<string, SyncPeer>();
+                var skew = new Dictionary<string, int>();
                 var find = findComputer ?? (id => LanBeacon.FindAsync(id, TimeSpan.FromSeconds(2)));
                 try
                 {
@@ -444,6 +445,8 @@ namespace MoneyRecord.Services.Sync
                                     await TryUploadReceiptsAsync(profile, [session]);
                             }
                             reached.Add(peer.DeviceId);
+                            if (session.ClockOffset is { } offset)
+                                skew[peer.DeviceId] = (int)Math.Round(offset.TotalSeconds);
                         }
                         catch (LanSyncException ex)
                         {
@@ -521,7 +524,7 @@ namespace MoneyRecord.Services.Sync
                                 var peer = current.Peers[index];
                                 if (moved.TryGetValue(id, out var m))
                                     peer = peer with { Addresses = m.Addresses, Port = m.Port };
-                                current.Peers[index] = peer with { LastSync = _time.GetUtcNow() };
+                                current.Peers[index] = peer with { LastSync = _time.GetUtcNow(), ClockOffsetSeconds = skew.GetValueOrDefault(id, peer.ClockOffsetSeconds) };
                                 changed = true;
                             }
                         }

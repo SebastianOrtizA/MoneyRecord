@@ -3740,6 +3740,9 @@
   <data name="SyncKeyChanged" xml:space="preserve">
     <value>The computer changed the sync key after a device was removed. Connect to your home network once so this device can get the new key, then sync again.</value>
   </data>
+  <data name="SyncClockSkew" xml:space="preserve">
+    <value>The clock of {0} is about {1} min off from this device's. Turn on automatic date and time on both, or older edits can win over newer ones.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>Receipt files</value>
   </data>

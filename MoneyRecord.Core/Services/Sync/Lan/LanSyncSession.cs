@@ -41,14 +41,18 @@ namespace MoneyRecord.Services.Sync.Lan
         private Dictionary<string, long>? _list;
         private bool _broken;
 
-        private LanSyncSession(TcpClient client, SslStream tls, string peerDeviceId)
+        private LanSyncSession(TcpClient client, SslStream tls, string peerDeviceId, TimeSpan? clockOffset)
         {
             _client = client;
             _tls = tls;
             PeerDeviceId = peerDeviceId;
+            ClockOffset = clockOffset;
         }
 
         public string PeerDeviceId { get; }
+
+        /// <summary>How far the other device's clock is ahead of this one's (negative: behind), judged at the middle of the hello round trip; null from a device that does not say.</summary>
+        public TimeSpan? ClockOffset { get; }
 
         /// <summary>Connects to a device this one is already paired with (the secret it was given when it paired proves it).</summary>
         public static async Task<LanSyncSession> ConnectAsync(IEnumerable<string> addresses, int port, string fingerprint,
@@ -100,8 +104,10 @@ namespace MoneyRecord.Services.Sync.Lan
 
                     using var step = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
                     step.CancelAfter(RequestTimeout);
+                    var sent = DateTimeOffset.UtcNow;
                     await LanFrames.WriteAsync(tls, LanMessage.Of("hello", ("protocol", LanSyncServer.Protocol.ToString()), ("device", deviceId)), step.Token);
                     var hello = await LanFrames.ReadAsync(tls, step.Token);
+                    var received = DateTimeOffset.UtcNow;
                     if (!hello.Ok)
                         throw new LanSyncException(hello["error"] == "version" ? LanFailure.VersionMismatch : LanFailure.Rejected, "The device refused the connection.");
 
@@ -111,7 +117,10 @@ namespace MoneyRecord.Services.Sync.Lan
                     if (!accepted.Ok)
                         throw new LanSyncException(LanFailure.Rejected, "The device does not know this one.");
 
-                    return (new LanSyncSession(client, tls, hello["device"]), accepted.Body);
+                    TimeSpan? offset = long.TryParse(hello["time"], out var remoteMs)
+                        ? TimeSpan.FromMilliseconds(remoteMs - (sent + (received - sent) / 2).ToUnixTimeMilliseconds())
+                        : null;
+                    return (new LanSyncSession(client, tls, hello["device"], offset), accepted.Body);
                 }
                 catch (LanSyncException)
                 {

@@ -118,7 +118,8 @@ namespace MoneyRecord.Services.Sync.Lan
                     return;
                 }
                 var nonce = RandomNumberGenerator.GetBytes(32);
-                await LanFrames.WriteAsync(tls, new LanMessage(new() { ["ok"] = "1", ["nonce"] = Convert.ToBase64String(nonce), ["device"] = deviceId, ["protocol"] = Protocol.ToString() }), ct);
+                await LanFrames.WriteAsync(tls, new LanMessage(new() { ["ok"] = "1", ["nonce"] = Convert.ToBase64String(nonce), ["device"] = deviceId, ["protocol"] = Protocol.ToString(),
+                    ["time"] = _time.GetUtcNow().ToUnixTimeMilliseconds().ToString() }), ct);
 
                 var credentials = await LanFrames.ReadAsync(tls, ct, PreAuthHeaderSize, maxBody: 0);
                 var peer = credentials["device"];

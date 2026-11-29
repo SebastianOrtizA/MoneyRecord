@@ -3687,6 +3687,9 @@
   <data name="SyncKeyChanged" xml:space="preserve">
     <value>L'ordinateur a changÃ© la clÃ© de synchronisation aprÃ¨s la suppression d'un appareil. Connectez-vous une fois Ã  votre rÃ©seau domestique pour que cet appareil reÃ§oive la nouvelle clÃ©, puis synchronisez Ã  nouveau.</value>
   </data>
+  <data name="SyncClockSkew" xml:space="preserve">
+    <value>L'horloge de {0} diffère d'environ {1} min de celle de cet appareil. Activez la date et l'heure automatiques sur les deux, sinon d'anciennes modifications peuvent l'emporter sur les récentes.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>Fichiers de reçus</value>
   </data>

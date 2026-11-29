@@ -168,6 +168,7 @@ public sealed class SyncServiceTests : IAsyncLifetime
         (await NamesAsync(phone, "Payee")).Should().Contain("Test Payee From PC");
         (await NamesAsync(pc, "Category")).Should().Contain("Test Category From Phone");
         (await phone.Service.GetStatusAsync()).Peers.Single().LastSync.Should().NotBeNull();
+        (await phone.Service.GetStatusAsync()).Peers.Single().ClockOffsetSeconds.Should().BeInRange(-5, 5, "both devices share this machine's clock");
     }
 
     [Fact]

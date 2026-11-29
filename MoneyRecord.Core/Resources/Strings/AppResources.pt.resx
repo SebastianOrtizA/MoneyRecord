@@ -3688,6 +3688,9 @@
   <data name="SyncKeyChanged" xml:space="preserve">
     <value>O computador mudou a chave de sincronizaÃ§Ã£o ao remover um dispositivo. Conecte-se uma vez Ã  sua rede domÃ©stica para que este dispositivo receba a nova chave e sincronize novamente.</value>
   </data>
+  <data name="SyncClockSkew" xml:space="preserve">
+    <value>O relógio de {0} difere cerca de {1} min do deste dispositivo. Ative data e hora automáticas nos dois, ou alterações antigas podem prevalecer sobre as novas.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>Arquivos de recibos</value>
   </data>

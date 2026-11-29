@@ -1,7 +1,7 @@
 namespace MoneyRecord.Services.Sync
 {
     /// <summary>A device this one syncs with, and how to reach it (the addresses it showed when they were paired).</summary>
-    public sealed record SyncPeer(string DeviceId, string Name, string[] Addresses, int Port, string Fingerprint, DateTimeOffset? LastSync = null);
+    public sealed record SyncPeer(string DeviceId, string Name, string[] Addresses, int Port, string Fingerprint, DateTimeOffset? LastSync = null, int ClockOffsetSeconds = 0);
 
     /// <summary>A device that paired with this one (the listening side): its own secret for signing in, which removing it deletes.</summary>
     public sealed record SyncDevice(string DeviceId, string Name, string AuthSecret, DateTimeOffset PairedAt, DateTimeOffset? LastSeen = null);
