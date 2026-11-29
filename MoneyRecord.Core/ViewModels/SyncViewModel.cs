@@ -123,7 +123,7 @@ namespace MoneyRecord.ViewModels
         }
 
         private static string? ClockWarningOf(SyncPeer peer) => SyncClock.IsSkewed(peer.ClockOffsetSeconds)
-            ? string.Format(AppResources.SyncClockSkew, peer.Name, Math.Max(1, (int)Math.Round(Math.Abs(peer.ClockOffsetSeconds) / 60.0)))
+            ? string.Format(AppResources.SyncClockSkew, peer.Name, (int)Math.Round(Math.Abs(peer.ClockOffsetSeconds) / 60.0))
             : null;
 
         private static string LastSyncText(DateTimeOffset? at) => at is { } when

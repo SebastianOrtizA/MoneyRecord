@@ -78,7 +78,7 @@ public sealed class SyncServiceTests : IAsyncLifetime
         }
     }
 
-    private async Task<Device> NewDeviceAsync(bool canListen, string name, Func<string, Task<(string Address, int Port)?>>? find = null, ISyncFolder? shared = null)
+    private async Task<Device> NewDeviceAsync(bool canListen, string name, Func<string, Task<(string Address, int Port)?>>? find = null, ISyncFolder? shared = null, TimeProvider? time = null)
     {
         var folder = Path.Combine(Path.GetTempPath(), $"moneyrecord-svc-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
@@ -89,7 +89,7 @@ public sealed class SyncServiceTests : IAsyncLifetime
         var secrets = new MemorySecrets();
         var service = new SyncService(database, state, secrets, new Platform(canListen, name), paths,
             new AccountRepository(database), new CategoryRepository(database), localAddresses: () => Loopback, findComputer: find, sharedFolder: shared,
-            receipts: new ReceiptStore(paths));
+            receipts: new ReceiptStore(paths), time: time);
         var device = new Device { Folder = folder, Db = db, Database = database, Paths = paths, Service = service, State = state, Secrets = secrets };
         _devices.Add(device);
         return device;
@@ -168,7 +168,20 @@ public sealed class SyncServiceTests : IAsyncLifetime
         (await NamesAsync(phone, "Payee")).Should().Contain("Test Payee From PC");
         (await NamesAsync(pc, "Category")).Should().Contain("Test Category From Phone");
         (await phone.Service.GetStatusAsync()).Peers.Single().LastSync.Should().NotBeNull();
-        (await phone.Service.GetStatusAsync()).Peers.Single().ClockOffsetSeconds.Should().BeInRange(-5, 5, "both devices share this machine's clock");
+    }
+
+    [Fact]
+    public async Task APhone_RemembersHowFarTheComputersClockIs_FromPairingOn()
+    {
+        var pc = await NewDeviceAsync(true, "My PC", time: new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow.AddMinutes(10)));
+        var phone = await NewDeviceAsync(false, "My Phone");
+        await pc.Service.EnableAsync();
+
+        await phone.Service.PairAsync((await pc.Service.CreatePairingCodeAsync()).Text);
+        (await phone.Service.GetStatusAsync()).Peers.Single().ClockOffsetSeconds.Should().BeInRange(595, 605);
+
+        await phone.Service.SyncNowAsync();
+        (await phone.Service.GetStatusAsync()).Peers.Single().ClockOffsetSeconds.Should().BeInRange(595, 605);
     }
 
     [Fact]
