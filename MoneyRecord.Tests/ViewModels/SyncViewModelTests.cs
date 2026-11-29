@@ -105,6 +105,20 @@ public sealed class SyncViewModelTests
     }
 
     [Fact]
+    public async Task APeerWithAWrongClock_GetsAWarningRow_AndASmallDifferenceDoesNot()
+    {
+        Status(enabled: true, canListen: false, listening: false,
+            new SyncPeer("p1", "Home PC", ["10.0.0.5"], 1, "F", null, 420), new SyncPeer("p2", "Other PC", ["10.0.0.6"], 1, "F", null, -30));
+        var vm = Create();
+
+        await vm.InitializeAsync();
+
+        vm.Peers[0].ClockWarning.Should().Be(string.Format(AppResources.SyncClockSkew, "Home PC", 7));
+        vm.Peers[0].HasClockWarning.Should().BeTrue();
+        vm.Peers[1].ClockWarning.Should().BeNull();
+    }
+
+    [Fact]
     public async Task TurningOn_StartsSyncAndShowsACode()
     {
         Status(enabled: false, canListen: true);

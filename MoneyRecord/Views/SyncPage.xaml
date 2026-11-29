@@ -81,6 +81,8 @@
                                     <VerticalStackLayout Spacing="2">
                                         <Label Text="{Binding Name}" FontSize="16" FontAttributes="Bold" />
                                         <Label Text="{Binding LastSyncText}" FontSize="13" TextColor="{AppThemeBinding Light=#666666, Dark=#AAAAAA}" />
+                                        <Label Text="{Binding ClockWarning}" IsVisible="{Binding HasClockWarning}" FontSize="13"
+                                               TextColor="{AppThemeBinding Light=#B3261E, Dark=#F2B8B5}" />
                                     </VerticalStackLayout>
                                     <Button Grid.Column="1" Text="{ext:Localize SyncRemoveDevice}"
                                             Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:SyncViewModel}}, Path=RemovePeerCommand}"

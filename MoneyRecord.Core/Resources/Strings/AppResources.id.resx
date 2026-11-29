@@ -3688,6 +3688,9 @@
   <data name="SyncKeyChanged" xml:space="preserve">
     <value>Komputer mengganti kunci sinkronisasi setelah sebuah perangkat dihapus. Hubungkan sekali ke jaringan rumah Anda agar perangkat ini mendapat kunci baru, lalu sinkronkan lagi.</value>
   </data>
+  <data name="SyncClockSkew" xml:space="preserve">
+    <value>Jam {0} berbeda sekitar {1} mnt dari jam perangkat ini. Aktifkan tanggal dan waktu otomatis di keduanya, atau perubahan lama bisa menimpa perubahan yang baru.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>File struk</value>
   </data>

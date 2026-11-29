@@ -3686,6 +3686,9 @@
   <data name="SyncKeyChanged" xml:space="preserve">
     <value>Der Computer hat den SynchronisierungsschlÃ¼ssel geÃ¤ndert, nachdem ein GerÃ¤t entfernt wurde. Verbinde dich einmal mit deinem Heimnetzwerk, damit dieses GerÃ¤t den neuen SchlÃ¼ssel erhÃ¤lt, und synchronisiere dann erneut.</value>
   </data>
+  <data name="SyncClockSkew" xml:space="preserve">
+    <value>Die Uhr von {0} weicht um etwa {1} Min. von der dieses Geräts ab. Aktiviere auf beiden Geräten Datum und Uhrzeit automatisch, sonst können ältere Änderungen neuere überschreiben.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>Belegdateien</value>
   </data>

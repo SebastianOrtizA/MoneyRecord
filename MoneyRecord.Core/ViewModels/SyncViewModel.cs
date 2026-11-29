@@ -9,7 +9,10 @@ using MoneyRecord.Services.Sync;
 namespace MoneyRecord.ViewModels
 {
     /// <summary>A device this one syncs with, as the list shows it.</summary>
-    public sealed record SyncPeerRow(string DeviceId, string Name, string LastSyncText);
+    public sealed record SyncPeerRow(string DeviceId, string Name, string LastSyncText, string? ClockWarning = null)
+    {
+        public bool HasClockWarning => ClockWarning != null;
+    }
 
     /// <summary>
     /// More → Sync: turning sync on at the computer, the code it shows, connecting a phone with that code, Sync now, and the devices.
@@ -109,7 +112,7 @@ namespace MoneyRecord.ViewModels
                 _showingStatus = false;
                 Peers.Clear();
                 foreach (var peer in status.Peers)
-                    Peers.Add(new SyncPeerRow(peer.DeviceId, peer.Name, LastSyncText(peer.LastSync)));
+                    Peers.Add(new SyncPeerRow(peer.DeviceId, peer.Name, LastSyncText(peer.LastSync), ClockWarningOf(peer)));
                 if (!IsEnabled)
                     CodeText = null;
             }
@@ -118,6 +121,10 @@ namespace MoneyRecord.ViewModels
                 await errors.HandleAsync(ex, AppResources.SyncFailed);
             }
         }
+
+        private static string? ClockWarningOf(SyncPeer peer) => SyncClock.IsSkewed(peer.ClockOffsetSeconds)
+            ? string.Format(AppResources.SyncClockSkew, peer.Name, (int)Math.Round(Math.Abs(peer.ClockOffsetSeconds) / 60.0))
+            : null;
 
         private static string LastSyncText(DateTimeOffset? at) => at is { } when
             ? string.Format(AppResources.SyncLastSync, $"{DateFormatter.Format(when.LocalDateTime, DateStyle.Medium)} {when.LocalDateTime:t}")

@@ -332,11 +332,13 @@ namespace MoneyRecord.Services.Sync
                     var deviceId = await syncState.GetDeviceIdAsync();
                     var (session, key, authSecret) = await LanSyncSession.PairAsync(info, deviceId, platform.DeviceName);
                     byte[] snapshot;
+                    var offsetSeconds = 0;
                     IReadOnlyList<byte[]>? keys;
                     await using (session)
                     {
                         snapshot = await session.SnapshotAsync();
                         keys = await session.KeysAsync(); // the keys before a rotation too: older files may still be sealed with them
+                        offsetSeconds = session.ClockOffset is { } offset ? (int)Math.Round(offset.TotalSeconds) : 0;
                     }
                     keys = keys is { Count: > 0 } && keys[0].AsSpan().SequenceEqual(key) ? keys : [key];
 
@@ -346,7 +348,7 @@ namespace MoneyRecord.Services.Sync
                         PreviousKeys = [.. keys.Skip(1).Take(MaxPreviousKeys).Select(Convert.ToBase64String)],
                         AuthSecret = Convert.ToBase64String(authSecret),
                         DeviceName = platform.DeviceName,
-                        Peers = [new SyncPeer(info.DeviceId, info.DeviceName, info.Addresses, info.Port, info.Fingerprint, _time.GetUtcNow())]
+                        Peers = [new SyncPeer(info.DeviceId, info.DeviceName, info.Addresses, info.Port, info.Fingerprint, _time.GetUtcNow(), offsetSeconds)]
                     };
                     // The profile first: if secure storage fails nothing has been replaced. The data swap is one transaction, so if
                     // it fails nothing is lost either, and the profile is taken back.
@@ -410,6 +412,7 @@ namespace MoneyRecord.Services.Sync
                 var outcome = SyncOutcome.Done;
                 var reached = new List<string>();
                 var moved = new Dictionary<string, SyncPeer>();
+                var skew = new Dictionary<string, int>();
                 var find = findComputer ?? (id => LanBeacon.FindAsync(id, TimeSpan.FromSeconds(2)));
                 try
                 {
@@ -444,6 +447,8 @@ namespace MoneyRecord.Services.Sync
                                     await TryUploadReceiptsAsync(profile, [session]);
                             }
                             reached.Add(peer.DeviceId);
+                            if (session.ClockOffset is { } offset)
+                                skew[peer.DeviceId] = (int)Math.Round(offset.TotalSeconds);
                         }
                         catch (LanSyncException ex)
                         {
@@ -521,7 +526,7 @@ namespace MoneyRecord.Services.Sync
                                 var peer = current.Peers[index];
                                 if (moved.TryGetValue(id, out var m))
                                     peer = peer with { Addresses = m.Addresses, Port = m.Port };
-                                current.Peers[index] = peer with { LastSync = _time.GetUtcNow() };
+                                current.Peers[index] = peer with { LastSync = _time.GetUtcNow(), ClockOffsetSeconds = skew.GetValueOrDefault(id, peer.ClockOffsetSeconds) };
                                 changed = true;
                             }
                         }

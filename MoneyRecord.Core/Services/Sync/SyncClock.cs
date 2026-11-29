@@ -19,6 +19,11 @@ namespace MoneyRecord.Services.Sync
             return state.LastClock;
         }
 
+        /// <summary>A clock this far off another device's (or more) is worth a warning: the later clock wins any conflicting edit made within the difference.</summary>
+        public static readonly TimeSpan SkewWarning = TimeSpan.FromMinutes(2);
+
+        public static bool IsSkewed(int offsetSeconds) => Math.Abs(offsetSeconds) >= SkewWarning.TotalSeconds;
+
         public static void Observe(SyncState state, long remote)
         {
             if (remote > state.LastClock)

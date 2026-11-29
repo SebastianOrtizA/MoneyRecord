@@ -62,6 +62,21 @@ public sealed class LanSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheSession_KnowsHowFarTheOtherClockIsOff()
+    {
+        _time.SetUtcNow(DateTimeOffset.UtcNow.AddMinutes(10)); // the computer's clock runs ten minutes fast
+
+        var (session, _, _) = await LanSyncSession.PairAsync(Offer(), "phone", "Phone", default);
+        await using var _ = session;
+
+        session.ClockOffset.Should().NotBeNull();
+        session.ClockOffset!.Value.TotalSeconds.Should().BeApproximately(600, 5);
+        SyncClock.IsSkewed((int)session.ClockOffset.Value.TotalSeconds).Should().BeTrue();
+        SyncClock.IsSkewed(90).Should().BeFalse();
+        SyncClock.IsSkewed(-121).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task AnOpenSession_StopsBeingServed_WhenItsDeviceIsRemoved_AndNeverGetsTheNewKey()
     {
         var (session, _, _) = await LanSyncSession.PairAsync(Offer(), "phone", "Phone", default);

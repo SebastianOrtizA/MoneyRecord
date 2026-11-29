@@ -3737,6 +3737,9 @@ Se moverán {1} transacción(es) y {2} regla(s) recurrente(s) a '{3}'.</value>
   <data name="SyncKeyChanged" xml:space="preserve">
     <value>El ordenador cambiÃ³ la clave de sincronizaciÃ³n al quitar un dispositivo. ConÃ©ctate una vez a tu red domÃ©stica para que este dispositivo obtenga la nueva clave y vuelve a sincronizar.</value>
   </data>
+  <data name="SyncClockSkew" xml:space="preserve">
+    <value>El reloj de {0} difiere unos {1} min del de este dispositivo. Activa la fecha y hora automáticas en ambos, o los cambios antiguos pueden imponerse a los nuevos.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>Archivos de recibos</value>
   </data>
