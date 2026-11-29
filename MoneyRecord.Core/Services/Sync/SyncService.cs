@@ -560,59 +560,75 @@ namespace MoneyRecord.Services.Sync
             if (!string.IsNullOrEmpty(row.Path) && ReceiptFiles.Exists(row.Path))
                 return new ReceiptFetch(ReceiptFetchResult.Done, row.Path);
 
-            await _busy.WaitAsync();
-            var sessions = new List<LanSyncSession>();
-            try
+            var key = Convert.FromBase64String(profile.Key);
+            var hash = row.ContentHash!;
+            byte[]? plain = null;
+            // The cheap sources first (this device's own store, then the shared folder); the network only when they miss. No sync lock:
+            // reading a blob changes nothing the sync engine works on
+            if (profile.Certificate != null)
+                plain = await SyncBlobs.FetchAsync(key, hash, [Store]); // the phones' uploads
+            if (plain == null && sharedFolder != null)
             {
-                var sources = new List<IBlobStore>();
-                if (profile.Certificate != null)
-                    sources.Add(Store); // the phones' uploads
-                var deviceId = await syncState.GetDeviceIdAsync();
-                var find = findComputer ?? (id => LanBeacon.FindAsync(id, TimeSpan.FromSeconds(2)));
-                foreach (var peer in profile.Peers.ToList())
+                try
                 {
-                    try
+                    if (await Task.Run(sharedFolder.Open) is IBlobStore folder)
+                        plain = await SyncBlobs.FetchAsync(key, hash, [folder]);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                }
+            }
+            if (plain == null && profile.Peers.Count > 0)
+            {
+                var sessions = new List<LanSyncSession>();
+                try
+                {
+                    var deviceId = await syncState.GetDeviceIdAsync();
+                    var find = findComputer ?? (id => LanBeacon.FindAsync(id, TimeSpan.FromSeconds(2)));
+                    foreach (var peer in profile.Peers.ToList())
                     {
-                        var (session, _) = await ConnectPeerAsync(profile, peer, deviceId, find);
-                        sessions.Add(session);
-                        sources.Add(session);
-                    }
-                    catch (LanSyncException)
-                    {
-                        // Away from home: the folder may still have it
+                        try
+                        {
+                            var (session, _) = await ConnectPeerAsync(profile, peer, deviceId, find);
+                            sessions.Add(session);
+                            plain = await SyncBlobs.FetchAsync(key, hash, [session]);
+                            if (plain != null)
+                                break;
+                        }
+                        catch (LanSyncException)
+                        {
+                            // Away from home
+                        }
                     }
                 }
-                if (sharedFolder != null)
+                finally
                 {
-                    try
-                    {
-                        if (await Task.Run(sharedFolder.Open) is IBlobStore folder)
-                            sources.Add(folder);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                    }
+                    foreach (var session in sessions)
+                        await session.DisposeAsync();
                 }
-
-                if (await SyncBlobs.FetchAsync(Convert.FromBase64String(profile.Key), row.ContentHash!, sources) is not { } plain)
-                    return new ReceiptFetch(ReceiptFetchResult.Unavailable, null);
-
-                var path = Path.Combine(paths.ReceiptsFolder, Guid.NewGuid().ToString("N") + (row.IsPdf ? ".pdf" : ".jpg"));
-                await receipts.SaveAsync(path, new MemoryStream(plain));
-                await database.RunInTransactionAsync(conn =>
-                {
-                    conn.Execute("UPDATE \"TransactionAttachment\" SET Path = ? WHERE Id = ? AND (Path IS NULL OR Path = '')", path, row.Id);
-                    if (row.IsPhoto)
-                        conn.Execute("UPDATE \"Transaction\" SET ReceiptPhotoPath = ? WHERE Id = ? AND (ReceiptPhotoPath IS NULL OR ReceiptPhotoPath = '')", path, row.TransactionId);
-                });
-                return new ReceiptFetch(ReceiptFetchResult.Done, path);
             }
-            finally
+            if (plain == null)
+                return new ReceiptFetch(ReceiptFetchResult.Unavailable, null);
+
+            var path = Path.Combine(paths.ReceiptsFolder, Guid.NewGuid().ToString("N") + (row.IsPdf ? ".pdf" : ".jpg"));
+            await receipts.SaveAsync(path, new MemoryStream(plain));
+            await database.RunInTransactionAsync(conn =>
             {
-                foreach (var session in sessions)
-                    await session.DisposeAsync();
-                _busy.Release();
-            }
+                // Path and ReceiptPhotoPath are local-only: not a change to send (it would win over another device's newer row).
+                // Every row with this file gets the path (a split's parts attach the same receipt)
+                conn.Execute("UPDATE SyncState SET Applying = 1 WHERE Id = 1");
+                try
+                {
+                    conn.Execute("UPDATE \"TransactionAttachment\" SET Path = ? WHERE ContentHash = ? AND (Path IS NULL OR Path = '')", path, hash);
+                    conn.Execute("UPDATE \"Transaction\" SET ReceiptPhotoPath = ? WHERE (ReceiptPhotoPath IS NULL OR ReceiptPhotoPath = '') AND Id IN " +
+                        "(SELECT TransactionId FROM \"TransactionAttachment\" WHERE ContentHash = ? AND Path = ? AND Kind = 0)", path, hash, path);
+                }
+                finally
+                {
+                    conn.Execute("UPDATE SyncState SET Applying = 0 WHERE Id = 1");
+                }
+            });
+            return new ReceiptFetch(ReceiptFetchResult.Done, path);
         }
 
         public async Task<bool> PickFolderAsync()

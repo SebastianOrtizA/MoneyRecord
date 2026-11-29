@@ -1633,8 +1633,10 @@ namespace MoneyRecord.ViewModels
                 // A receipt that came by sync is fetched first; the tile shows the file once it is here
                 if (await _receiptDownloader.EnsureAsync(attachment) is not { } path)
                     return;
-                if (Attachments.IndexOf(attachment) is var index and >= 0)
-                    Attachments[index] = attachment;
+                // Removed, or the form left, while the file came
+                if (Attachments.IndexOf(attachment) is not (var index and >= 0))
+                    return;
+                Attachments[index] = attachment;
                 await _fileOpener.OpenAsync(path, attachment.DisplayName);
             }
             catch (Exception ex)

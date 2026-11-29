@@ -509,8 +509,10 @@ namespace MoneyRecord.ViewModels
                 // A receipt that came by sync is fetched first; the tile shows the file once it is here
                 if (await _receiptDownloader.EnsureAsync(attachment) is not { } path)
                     return;
-                if (SelectedAttachments.IndexOf(attachment) is var index and >= 0)
-                    SelectedAttachments[index] = attachment;
+                // The sheet may have been closed or moved to another entry while the file came
+                if (SelectedAttachments.IndexOf(attachment) is not (var index and >= 0))
+                    return;
+                SelectedAttachments[index] = attachment;
 
                 if (attachment.IsPhoto)
                 {

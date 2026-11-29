@@ -455,4 +455,30 @@ public sealed class SyncServiceTests : IAsyncLifetime
         row.IsTooLarge.Should().BeTrue();
         (await phone.Service.FetchReceiptAsync(row.Id)).Result.Should().Be(ReceiptFetchResult.TooLarge);
     }
+
+    [Fact]
+    public async Task OpeningAReceipt_IsNotALocalEdit_SoItNeverUndoesAnotherDevicesChange()
+    {
+        var pc = await NewDeviceAsync(true, "My PC");
+        var phone = await NewDeviceAsync(false, "My Phone");
+        await pc.Service.EnableAsync();
+        await phone.Service.PairAsync((await pc.Service.CreatePairingCodeAsync()).Text);
+        await pc.Service.SetReceiptSyncAsync(true);
+        await phone.Service.SetReceiptSyncAsync(true);
+        var attachmentId = await AddReceiptAsync(pc, "bill.pdf", [1, 2, 3]);
+        await pc.Service.SyncNowAsync();
+        await phone.Service.SyncNowAsync();
+        var phoneRow = (await phone.Db.Table<TransactionAttachment>().ToListAsync()).Single();
+
+        // The computer deletes the transaction; the phone opens the receipt before it hears of that
+        await pc.Db.ExecuteAsync("DELETE FROM \"TransactionAttachment\"");
+        await pc.Db.ExecuteAsync("DELETE FROM \"Transaction\"");
+        (await phone.Service.FetchReceiptAsync(phoneRow.Id)).Result.Should().Be(ReceiptFetchResult.Done);
+        await pc.Service.SyncNowAsync();
+        await phone.Service.SyncNowAsync();
+        await pc.Service.SyncNowAsync();
+
+        (await pc.Db.Table<Transaction>().CountAsync()).Should().Be(0, "the download must not bring the transaction back");
+        attachmentId.Should().BeGreaterThan(0);
+    }
 }

@@ -42,7 +42,7 @@ namespace MoneyRecord.Models
 
         /// <summary>Missing here and over the sync size limit: the file stays on the device that has it.</summary>
         [Ignore, System.Text.Json.Serialization.JsonIgnore]
-        public bool IsTooLarge => IsMissingHere && SizeBytes > 10 * 1024 * 1024;
+        public bool IsTooLarge => IsMissingHere && SizeBytes > MoneyRecord.Services.Sync.SyncBlobs.MaxBytes;
 
         [Ignore, System.Text.Json.Serialization.JsonIgnore]
         public bool IsPhoto => Kind == AttachmentKind.Photo;
