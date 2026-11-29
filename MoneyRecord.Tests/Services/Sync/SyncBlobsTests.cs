@@ -72,6 +72,21 @@ public sealed class SyncBlobsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Collecting_RemovesOnlyBlobsNoAttachmentNamesAnymore()
+    {
+        var kept = await AttachAsync("kept.jpg", [1, 2, 3]);
+        var gone = SyncBlobs.HashOf([9, 9]);
+        var store = new DirectorySyncStore(_folder);
+        await store.WriteBlobAsync(kept, [1]);
+        await store.WriteBlobAsync(gone, [2]);
+
+        (await SyncBlobs.CollectAsync(_database, store)).Should().Be(1);
+
+        (await store.HasAsync(kept)).Should().BeTrue();
+        (await store.HasAsync(gone)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task TheBlobFolder_IsNotTakenForADevice()
     {
         var store = new DirectorySyncStore(_folder);

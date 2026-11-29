@@ -26,6 +26,9 @@ namespace MoneyRecord.Services.Sync
     public interface IListableBlobStore : IBlobStore
     {
         Task<IReadOnlyList<string>> HashesAsync();
+
+        /// <summary>Removes a blob; one that is not there is no error.</summary>
+        Task DeleteBlobAsync(string hash);
     }
 
     public static class SyncBlobs
@@ -140,6 +143,27 @@ namespace MoneyRecord.Services.Sync
             {
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Deletes the blobs no attachment row names any more (the receipt or its transaction was deleted); returns how many. Only the
+        /// computer calls it, after applying what the phones sent. A blob whose row has not arrived yet is lost at worst once: the
+        /// device that holds the file uploads it again at its next sync.
+        /// </summary>
+        public static async Task<int> CollectAsync(DatabaseInitializer database, IListableBlobStore store)
+        {
+            var db = await database.GetConnectionAsync();
+            var rows = await db.QueryAsync<TransactionAttachment>("SELECT * FROM \"TransactionAttachment\" WHERE ContentHash IS NOT NULL");
+            var used = rows.Select(r => r.ContentHash!).ToHashSet(StringComparer.Ordinal);
+            var removed = 0;
+            foreach (var hash in await store.HashesAsync())
+            {
+                if (used.Contains(hash))
+                    continue;
+                await store.DeleteBlobAsync(hash);
+                removed++;
+            }
+            return removed;
         }
 
         /// <summary>

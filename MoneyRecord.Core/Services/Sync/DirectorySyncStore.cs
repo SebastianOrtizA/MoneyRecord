@@ -79,6 +79,12 @@ namespace MoneyRecord.Services.Sync
                 : []);
         }
 
+        public Task DeleteBlobAsync(string hash)
+        {
+            File.Delete(BlobOf(hash));
+            return Task.CompletedTask;
+        }
+
         public Task WriteBlobAsync(string hash, byte[] sealedBlob)
         {
             var file = BlobOf(hash);

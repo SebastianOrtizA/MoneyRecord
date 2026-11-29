@@ -499,6 +499,8 @@ namespace MoneyRecord.Services.Sync
                         // apply, so a base applied in this run counts at once (the local copies are gone: they would be copied back next run)
                         if (openedFolder != null)
                             await TryPruneFolderAsync(engine, openedFolder);
+                        if (profile.Certificate != null)
+                            await TryCollectBlobsAsync(Store, openedFolder as IListableBlobStore);
                     }
                     catch (SyncVersionException)
                     {
@@ -572,6 +574,21 @@ namespace MoneyRecord.Services.Sync
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+            }
+        }
+
+        /// <summary>The computer drops receipt blobs nothing refers to any more, in its store and the folder. Best effort.</summary>
+        private async Task TryCollectBlobsAsync(params IListableBlobStore?[] stores)
+        {
+            foreach (var store in stores.OfType<IListableBlobStore>())
+            {
+                try
+                {
+                    await SyncBlobs.CollectAsync(database, store);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                }
             }
         }
 
