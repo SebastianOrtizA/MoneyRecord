@@ -22,13 +22,10 @@ namespace MoneyRecord.Services.Sync
         Task WriteBlobAsync(string hash, byte[] sealedBlob);
     }
 
-    /// <summary>A blob store that can say what it holds and drop a blob (re-sealing after a key rotation): the computer's store and a shared folder.</summary>
+    /// <summary>A blob store that can say what it holds (re-sealing after a key rotation); its <c>WriteBlobAsync</c> replaces a blob.</summary>
     public interface IListableBlobStore : IBlobStore
     {
         Task<IReadOnlyList<string>> HashesAsync();
-
-        /// <summary>Deletes a blob; no error when it is not there.</summary>
-        Task DeleteBlobAsync(string hash);
     }
 
     public static class SyncBlobs

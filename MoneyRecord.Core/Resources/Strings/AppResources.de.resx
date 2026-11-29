@@ -3683,6 +3683,9 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Auf den gemeinsamen Ordner kann nicht zugegriffen werden. Prüfe, ob er noch existiert und die App ihn verwenden darf, und wähle ihn erneut aus.</value>
   </data>
+  <data name="SyncKeyChanged" xml:space="preserve">
+    <value>Der Computer hat den SynchronisierungsschlÃ¼ssel geÃ¤ndert, nachdem ein GerÃ¤t entfernt wurde. Verbinde dich einmal mit deinem Heimnetzwerk, damit dieses GerÃ¤t den neuen SchlÃ¼ssel erhÃ¤lt, und synchronisiere dann erneut.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>Belegdateien</value>
   </data>

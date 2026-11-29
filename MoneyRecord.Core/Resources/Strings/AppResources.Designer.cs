@@ -10476,6 +10476,15 @@ namespace MoneyRecord.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string like SyncKeyChanged.
+        /// </summary>
+        public static string SyncKeyChanged {
+            get {
+                return ResourceManager.GetString("SyncKeyChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string like SyncReceiptsTitle.
         /// </summary>
         public static string SyncReceiptsTitle {

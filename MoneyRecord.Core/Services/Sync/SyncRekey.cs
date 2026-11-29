@@ -11,6 +11,8 @@ namespace MoneyRecord.Services.Sync
         /// <summary>
         /// Seals every change file in <paramref name="store"/> under <c>keys[0]</c>; a file that already opens with it is left alone, so
         /// a rotation that was interrupted can simply run again. A file that opens with no key is left as it is. Returns how many were re-sealed.
+        /// The store must replace a file it already has, as <see cref="DirectorySyncStore"/> does (atomically); the Android folder store never
+        /// replaces a file, so it is not re-sealed on a phone (only the computer, which keeps directory stores, re-seals).
         /// </summary>
         public static async Task<int> ResealFilesAsync(IPrunableSyncStore store, IReadOnlyList<byte[]> keys)
         {
@@ -25,8 +27,6 @@ namespace MoneyRecord.Services.Sync
                     var plain = PlainIfOld(keys, name, data);
                     if (plain == null)
                         continue;
-                    // Delete first: a store may keep a file it already has (a shared folder never changes a file once written)
-                    await store.DeleteAsync(device, seq);
                     await store.WriteAsync(device, seq, SyncCrypto.Seal(keys[0], name, plain));
                     count++;
                 }
@@ -44,7 +44,6 @@ namespace MoneyRecord.Services.Sync
                     continue;
                 if (SyncBlobs.Open(keys, hash, data) is not { } plain)
                     continue;
-                await store.DeleteBlobAsync(hash);
                 await store.WriteBlobAsync(hash, SyncBlobs.Seal(keys[0], hash, plain));
                 count++;
             }

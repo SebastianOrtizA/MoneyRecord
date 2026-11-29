@@ -28,7 +28,10 @@ namespace MoneyRecord.Services.Sync
         VersionMismatch,
 
         /// <summary>The shared folder could not be read or written (removed, permission taken back, a provider that is offline).</summary>
-        FolderUnavailable
+        FolderUnavailable,
+
+        /// <summary>The computer changed the sync key (a device was removed there) and this device has not learned it yet: connect at home once.</summary>
+        KeyChanged
     }
 
     /// <param name="FolderSupported">This device can use a shared folder.</param>
@@ -74,7 +77,7 @@ namespace MoneyRecord.Services.Sync
 
         /// <summary>
         /// Takes a device off the list. At the listening side it can no longer sign in (it is locked out at once); at the other side
-        /// this device stops syncing with it. The shared key stays: to cut a device off from the files it already has, turn sync off and on.
+        /// this device stops syncing with it. At the listening side the sync key is also replaced and the files in the shared folder are sealed again under it, so the removed device can no longer read them.
         /// </summary>
         Task RemovePeerAsync(string deviceId);
 
@@ -280,10 +283,10 @@ namespace MoneyRecord.Services.Sync
         {
             if (_server != null || profile.Certificate == null)
                 return;
-            var engine = EngineOf(profile);
+            // The snapshot is sealed with the key of the moment (a rotation changes it while the server runs)
             var server = new LanSyncServer(LanCertificate.Load(Convert.FromBase64String(profile.Certificate)), Convert.FromBase64String(profile.Key),
-                await syncState.GetDeviceIdAsync(), profile.DeviceName, Store, engine.CreateSnapshotAsync, new Registry(this), _time, Store);
-            server.SetKeys(Convert.FromBase64String(profile.Key), profile.PreviousKeys.Select(Convert.FromBase64String));
+                await syncState.GetDeviceIdAsync(), profile.DeviceName, Store, async () => await EngineOf(await LoadAsync() ?? profile).CreateSnapshotAsync(), new Registry(this), _time, Store);
+            server.SetKeys(KeysOf(profile));
             server.StoreChanged += () => _ = ApplyIncomingAsync();
             try
             {
@@ -329,12 +332,18 @@ namespace MoneyRecord.Services.Sync
                     var deviceId = await syncState.GetDeviceIdAsync();
                     var (session, key, authSecret) = await LanSyncSession.PairAsync(info, deviceId, platform.DeviceName);
                     byte[] snapshot;
+                    IReadOnlyList<byte[]>? keys;
                     await using (session)
+                    {
                         snapshot = await session.SnapshotAsync();
+                        keys = await session.KeysAsync(); // the keys before a rotation too: older files may still be sealed with them
+                    }
+                    keys = keys is { Count: > 0 } && keys[0].AsSpan().SequenceEqual(key) ? keys : [key];
 
                     var profile = new SyncProfile
                     {
                         Key = Convert.ToBase64String(key),
+                        PreviousKeys = [.. keys.Skip(1).Take(MaxPreviousKeys).Select(Convert.ToBase64String)],
                         AuthSecret = Convert.ToBase64String(authSecret),
                         DeviceName = platform.DeviceName,
                         Peers = [new SyncPeer(info.DeviceId, info.DeviceName, info.Addresses, info.Port, info.Fingerprint, _time.GetUtcNow())]
@@ -397,8 +406,6 @@ namespace MoneyRecord.Services.Sync
             {
                 var engine = EngineOf(profile);
                 var store = Store;
-                if (profile.ResealPending && profile.Certificate != null)
-                    await TryResealAsync(profile);
                 var deviceId = await syncState.GetDeviceIdAsync();
                 var outcome = SyncOutcome.Done;
                 var reached = new List<string>();
@@ -406,6 +413,13 @@ namespace MoneyRecord.Services.Sync
                 var find = findComputer ?? (id => LanBeacon.FindAsync(id, TimeSpan.FromSeconds(2)));
                 try
                 {
+                    // A device was removed at the computer and the key changed: learn it before writing anything (what this device writes
+                    // is sealed with it, and a file under the old key would reach the shared folder)
+                    if (profile.Certificate == null && await TryAdoptKeysAsync(profile, deviceId, find, moved))
+                    {
+                        engine = EngineOf(profile);
+                        await ResealAsync(profile, includeFolder: false);
+                    }
                     await AttachmentHashes.FillAsync(database, receipts);
                     await engine.ExportAsync(store);
                     await engine.CompactAsync(store);
@@ -419,17 +433,11 @@ namespace MoneyRecord.Services.Sync
                     {
                         try
                         {
-                            var (session, current) = await ConnectPeerAsync(profile, peer, deviceId, find);
+                            var (session, current) = await ConnectPeerAsync(profile, moved.GetValueOrDefault(peer.DeviceId) ?? peer, deviceId, find);
                             if (current != null)
                                 moved[peer.DeviceId] = current;
                             await using (session)
                             {
-                                // The computer rotated the key (a device was removed there): take the new one before moving files
-                                if (await session.KeysAsync() is { Count: > 0 } keys && !keys[0].AsSpan().SequenceEqual(Convert.FromBase64String(profile.Key)))
-                                {
-                                    await AdoptKeysAsync(profile, keys);
-                                    engine = EngineOf(profile);
-                                }
                                 await SyncStores.CopyMissingAsync(store, session);
                                 await SyncStores.CopyMissingAsync(session, store);
                                 if (profile.ReceiptSync)
@@ -446,6 +454,11 @@ namespace MoneyRecord.Services.Sync
                     // The shared folder (away from home, or the computer is off): the same copy, with the folder as the other store
                     // (Open() too is inside the try: resolving a saved folder is where a revoked permission shows. Platform stores throw their own
                     // exception types, so anything but a cancellation counts as "the folder is not available".)
+                    // The computer: files that arrived sealed under an older key (a phone that had not learned the new one) are sealed again
+                    // before they are copied to the folder
+                    var resealAfter = profile.Certificate != null && profile.PreviousKeys.Count > 0;
+                    if (resealAfter)
+                        await ResealAsync(profile, includeFolder: false);
                     ISyncStore? openedFolder = null;
                     if (sharedFolder != null)
                     {
@@ -456,6 +469,8 @@ namespace MoneyRecord.Services.Sync
                                 await SyncStores.CopyMissingAsync(store, shared);
                                 await SyncStores.CopyMissingAsync(shared, store);
                                 openedFolder = shared;
+                                if (resealAfter) // what the folder held from a phone that had not learned the new key
+                                    await ResealAsync(profile, includeFolder: true);
                                 if (profile.ReceiptSync && shared is IBlobStore folderBlobs)
                                     await TryUploadReceiptsAsync(profile, [folderBlobs]);
                                 // The computer not answering is no problem when the folder did the work (with several computers the
@@ -483,6 +498,11 @@ namespace MoneyRecord.Services.Sync
                     catch (SyncVersionException)
                     {
                         outcome = SyncOutcome.VersionMismatch;
+                    }
+                    catch (CryptographicException) when (profile.Certificate == null)
+                    {
+                        // Files under a key this phone does not have: the computer changed it and this phone only reached the folder
+                        outcome = SyncOutcome.KeyChanged;
                     }
                 }
                 finally
@@ -543,7 +563,7 @@ namespace MoneyRecord.Services.Sync
         {
             try
             {
-                await SyncBlobs.UploadAsync(database, Convert.FromBase64String(profile.Key), targets, receipts);
+                await SyncBlobs.UploadAsync(database, KeysOf(profile)[0], targets, receipts);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -572,19 +592,19 @@ namespace MoneyRecord.Services.Sync
             if (!string.IsNullOrEmpty(row.Path) && ReceiptFiles.Exists(row.Path))
                 return new ReceiptFetch(ReceiptFetchResult.Done, row.Path);
 
-            var key = KeysOf(profile);
+            var keys = KeysOf(profile);
             var hash = row.ContentHash!;
             byte[]? plain = null;
             // The cheap sources first (this device's own store, then the shared folder); the network only when they miss. No sync lock:
             // reading a blob changes nothing the sync engine works on
             if (profile.Certificate != null)
-                plain = await SyncBlobs.FetchAsync(key, hash, [Store]); // the phones' uploads
+                plain = await SyncBlobs.FetchAsync(keys, hash, [Store]); // the phones' uploads
             if (plain == null && sharedFolder != null)
             {
                 try
                 {
                     if (await Task.Run(sharedFolder.Open) is IBlobStore folder)
-                        plain = await SyncBlobs.FetchAsync(key, hash, [folder]);
+                        plain = await SyncBlobs.FetchAsync(keys, hash, [folder]);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -603,7 +623,7 @@ namespace MoneyRecord.Services.Sync
                         {
                             var (session, _) = await ConnectPeerAsync(profile, peer, deviceId, find);
                             sessions.Add(session);
-                            plain = await SyncBlobs.FetchAsync(key, hash, [session]);
+                            plain = await SyncBlobs.FetchAsync(keys, hash, [session]);
                             if (plain != null)
                                 break;
                         }
@@ -694,9 +714,34 @@ namespace MoneyRecord.Services.Sync
 
         // ---- Turning off ----
 
-        /// <summary>Takes the keys the computer announced: they become the current one and the ones before it.</summary>
-        private async Task AdoptKeysAsync(SyncProfile profile, IReadOnlyList<byte[]> keys)
+        /// <summary>Asks the computer for its keys and adopts them when they differ; true when this device's key changed. A computer that does not answer is left to the sync proper.</summary>
+        private async Task<bool> TryAdoptKeysAsync(SyncProfile profile, string deviceId, Func<string, Task<(string Address, int Port)?>> find, Dictionary<string, SyncPeer> moved)
         {
+            foreach (var peer in profile.Peers.ToList())
+            {
+                try
+                {
+                    var (session, current) = await ConnectPeerAsync(profile, peer, deviceId, find);
+                    if (current != null)
+                        moved[peer.DeviceId] = current;
+                    await using (session)
+                    {
+                        if (await session.KeysAsync() is not { Count: > 0 } keys || keys[0].AsSpan().SequenceEqual(Convert.FromBase64String(profile.Key)))
+                            return false;
+                        await AdoptKeysAsync(keys);
+                        return true;
+                    }
+                }
+                catch (LanSyncException)
+                {
+                    // Not reachable (or it removed this device): the sync proper reports it
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Takes the keys the computer announced: they become the current one and the ones before it (the profile is the cached one UpdateProfileAsync changes).</summary>
+        private async Task AdoptKeysAsync(IReadOnlyList<byte[]> keys) =>
             await UpdateProfileAsync(current =>
             {
                 var old = current.Key;
@@ -705,12 +750,6 @@ namespace MoneyRecord.Services.Sync
                     .Where(k => k != current.Key).Distinct().Take(MaxPreviousKeys)];
                 return true;
             });
-            if (!ReferenceEquals(profile, _profile) && await LoadAsync() is { } saved) // a copy was handed in: follow what was saved
-            {
-                profile.Key = saved.Key;
-                profile.PreviousKeys = saved.PreviousKeys;
-            }
-        }
 
         /// <summary>Keys from before a rotation that are kept; a device that was away for more rotations than this must pair again.</summary>
         private const int MaxPreviousKeys = 4;
@@ -731,15 +770,14 @@ namespace MoneyRecord.Services.Sync
                     {
                         profile.PreviousKeys = [.. profile.PreviousKeys.Prepend(profile.Key).Take(MaxPreviousKeys)];
                         profile.Key = Convert.ToBase64String(SyncCrypto.NewKey());
-                        profile.ResealPending = true;
                         rotated = true;
                     }
                     return device || peer;
                 });
                 if (rotated && await LoadAsync() is { } saved)
                 {
-                    _server?.SetKeys(Convert.FromBase64String(saved.Key), saved.PreviousKeys.Select(Convert.FromBase64String));
-                    await TryResealAsync(saved);
+                    _server?.SetKeys(KeysOf(saved));
+                    await ResealAsync(saved, includeFolder: true);
                 }
             }
             finally
@@ -749,13 +787,12 @@ namespace MoneyRecord.Services.Sync
         }
 
         /// <summary>
-        /// Seals the change files and receipt blobs of this computer's store and of the shared folder under the current key. A folder that
-        /// cannot be reached now leaves the work pending: the next sync tries again. Call it under the sync lock.
+        /// Seals the change files and receipt blobs of this device's store (and, when asked, of the shared folder) under the current key,
+        /// so nothing sealed under an older key spreads. A folder that cannot be reached is left for the next sync. Call it under the sync lock.
         /// </summary>
-        private async Task TryResealAsync(SyncProfile profile)
+        private async Task ResealAsync(SyncProfile profile, bool includeFolder)
         {
             var keys = KeysOf(profile);
-            var done = true;
             try
             {
                 var local = Store;
@@ -764,27 +801,24 @@ namespace MoneyRecord.Services.Sync
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                done = false;
+                // Tried again at the next sync
             }
-            if (sharedFolder != null)
+            if (!includeFolder || sharedFolder == null)
+                return;
+            try
             {
-                try
+                if (await Task.Run(sharedFolder.Open) is { } shared)
                 {
-                    if (await Task.Run(sharedFolder.Open) is { } shared)
-                    {
-                        if (shared is IPrunableSyncStore files)
-                            await SyncRekey.ResealFilesAsync(files, keys);
-                        if (shared is IListableBlobStore blobs)
-                            await SyncRekey.ResealBlobsAsync(blobs, keys);
-                    }
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    done = false; // platform stores throw their own exception types
+                    if (shared is IPrunableSyncStore files)
+                        await SyncRekey.ResealFilesAsync(files, keys);
+                    if (shared is IListableBlobStore blobs)
+                        await SyncRekey.ResealBlobsAsync(blobs, keys);
                 }
             }
-            if (done)
-                await UpdateProfileAsync(current => { var was = current.ResealPending; current.ResealPending = false; return was; });
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Platform stores throw their own exception types; the folder is sealed at a later sync
+            }
         }
 
         public async Task DisableAsync()

@@ -3685,6 +3685,9 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Folder bersama tidak dapat diakses. Pastikan folder masih ada dan aplikasi boleh menggunakannya, lalu pilih lagi.</value>
   </data>
+  <data name="SyncKeyChanged" xml:space="preserve">
+    <value>Komputer mengganti kunci sinkronisasi setelah sebuah perangkat dihapus. Hubungkan sekali ke jaringan rumah Anda agar perangkat ini mendapat kunci baru, lalu sinkronkan lagi.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>File struk</value>
   </data>

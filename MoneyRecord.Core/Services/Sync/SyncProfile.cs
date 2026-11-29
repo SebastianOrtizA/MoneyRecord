@@ -35,9 +35,6 @@ namespace MoneyRecord.Services.Sync
 
         /// <summary>Receipt files travel from and to this device (off by default; each device chooses for itself).</summary>
         public bool ReceiptSync { get; set; }
-
-        /// <summary>A rotation changed the key but the files in the computer's store or the shared folder are not all sealed under it yet (tried again at the next sync).</summary>
-        public bool ResealPending { get; set; }
     }
 
     /// <summary>Where <see cref="SyncProfile"/> is kept: Android secure storage, Windows DPAPI; none elsewhere (sync is not offered).</summary>

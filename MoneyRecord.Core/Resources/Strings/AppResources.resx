@@ -3737,6 +3737,9 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>The shared folder can't be reached. Check that it still exists and that the app may use it, then choose it again.</value>
   </data>
+  <data name="SyncKeyChanged" xml:space="preserve">
+    <value>The computer changed the sync key after a device was removed. Connect to your home network once so this device can get the new key, then sync again.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>Receipt files</value>
   </data>

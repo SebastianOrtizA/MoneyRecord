@@ -41,7 +41,7 @@ namespace MoneyRecord.Services.Sync.Lan
         public event Action? StoreChanged;
 
         /// <summary>The key a device that signs in is told to use (after a rotation), and the ones files may still be sealed with.</summary>
-        public void SetKeys(byte[] current, IEnumerable<byte[]> previous) => _keys = [current, .. previous];
+        public void SetKeys(IReadOnlyList<byte[]> keys) => _keys = [.. keys];
 
         public int Port => ((IPEndPoint?)_listener?.LocalEndpoint)?.Port ?? 0;
 
@@ -136,7 +136,14 @@ namespace MoneyRecord.Services.Sync.Lan
                     var request = await LanFrames.ReadAsync(tls, ct);
                     if (request["op"] == "bye")
                         return;
-                    await LanFrames.WriteAsync(tls, await ServeAsync(request), ct);
+                    // The keys first, then who may ask: a device removed meanwhile (the key changes with it) gets neither the answer nor the new key
+                    var keys = _keys;
+                    if (await registry.SecretOfAsync(peer) == null)
+                    {
+                        await LanFrames.WriteAsync(tls, Reply("error", "auth"), ct);
+                        return;
+                    }
+                    await LanFrames.WriteAsync(tls, await ServeAsync(request, keys), ct);
                 }
             }
             catch (Exception ex) when (ex is IOException or OperationCanceledException or AuthenticationException or InvalidDataException
@@ -195,7 +202,7 @@ namespace MoneyRecord.Services.Sync.Lan
             return HMACSHA256.HashData(key, input.ToArray());
         }
 
-        private async Task<LanMessage> ServeAsync(LanMessage request)
+        private async Task<LanMessage> ServeAsync(LanMessage request, byte[][] keys)
         {
             if (request["op"] is "get" or "put" && !IsDeviceName(request["device"]))
                 return Reply("error", "bad");
@@ -225,18 +232,18 @@ namespace MoneyRecord.Services.Sync.Lan
                     return new LanMessage(new() { ["ok"] = "1" });
                 }
                 case "keys":
-                    return new LanMessage(new() { ["ok"] = "1" }, [.. _keys.SelectMany(k => k)]);
+                    return new LanMessage(new() { ["ok"] = "1" }, [.. keys.SelectMany(k => k)]);
                 case "snapshot":
                     return new LanMessage(new() { ["ok"] = "1" }, await createSnapshot());
                 case "blob-has" or "blob-get" or "blob-put":
-                    return await ServeBlobAsync(request);
+                    return await ServeBlobAsync(request, keys);
                 default:
                     return Reply("error", "op");
             }
         }
 
         /// <summary>Receipt blobs (sealed, so this device holds nothing it can read): present, read, write. The name is a hash, never a path.</summary>
-        private async Task<LanMessage> ServeBlobAsync(LanMessage request)
+        private async Task<LanMessage> ServeBlobAsync(LanMessage request, byte[][] keys)
         {
             if (blobs == null)
                 return Reply("error", "op");
@@ -255,7 +262,7 @@ namespace MoneyRecord.Services.Sync.Lan
                 }
                 default:
                 {
-                    if (request.Body == null || request.Body.Length > SyncBlobs.MaxSealedBytes || SyncBlobs.Open(_keys, hash, request.Body) == null)
+                    if (request.Body == null || request.Body.Length > SyncBlobs.MaxSealedBytes || SyncBlobs.Open(keys, hash, request.Body) == null)
                         return Reply("error", "bad");
                     await _storeLock.WaitAsync(_stop.Token);
                     try { await blobs.WriteBlobAsync(hash, request.Body); }

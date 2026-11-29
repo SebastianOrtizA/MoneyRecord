@@ -3683,6 +3683,9 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Impossibile raggiungere la cartella condivisa. Controlla che esista ancora e che l'app possa usarla, poi sceglila di nuovo.</value>
   </data>
+  <data name="SyncKeyChanged" xml:space="preserve">
+    <value>Il computer ha cambiato la chiave di sincronizzazione dopo la rimozione di un dispositivo. Collegati una volta alla rete di casa affinchÃ© questo dispositivo riceva la nuova chiave, poi sincronizza di nuovo.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>File delle ricevute</value>
   </data>

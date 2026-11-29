@@ -3684,6 +3684,9 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Le dossier partagé est inaccessible. Vérifiez qu'il existe toujours et que l'appli peut l'utiliser, puis choisissez-le à nouveau.</value>
   </data>
+  <data name="SyncKeyChanged" xml:space="preserve">
+    <value>L'ordinateur a changÃ© la clÃ© de synchronisation aprÃ¨s la suppression d'un appareil. Connectez-vous une fois Ã  votre rÃ©seau domestique pour que cet appareil reÃ§oive la nouvelle clÃ©, puis synchronisez Ã  nouveau.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>Fichiers de reçus</value>
   </data>

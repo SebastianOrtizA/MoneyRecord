@@ -3734,6 +3734,9 @@ Se moverán {1} transacción(es) y {2} regla(s) recurrente(s) a '{3}'.</value>
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>No se puede acceder a la carpeta compartida. Comprueba que sigue existiendo y que la app puede usarla, y vuelve a elegirla.</value>
   </data>
+  <data name="SyncKeyChanged" xml:space="preserve">
+    <value>El ordenador cambiÃ³ la clave de sincronizaciÃ³n al quitar un dispositivo. ConÃ©ctate una vez a tu red domÃ©stica para que este dispositivo obtenga la nueva clave y vuelve a sincronizar.</value>
+  </data>
   <data name="SyncReceiptsTitle" xml:space="preserve">
     <value>Archivos de recibos</value>
   </data>

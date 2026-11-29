@@ -332,6 +332,7 @@ namespace MoneyRecord.ViewModels
             SyncOutcome.NotRecognised => AppResources.SyncNotRecognised,
             SyncOutcome.VersionMismatch => AppResources.SyncVersionMismatch,
             SyncOutcome.FolderUnavailable => AppResources.SyncFolderUnavailable,
+            SyncOutcome.KeyChanged => AppResources.SyncKeyChanged,
             _ => AppResources.SyncFailed
         };
     }
