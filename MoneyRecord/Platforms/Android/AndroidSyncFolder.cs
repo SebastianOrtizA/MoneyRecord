@@ -97,7 +97,7 @@ namespace MoneyRecord.Platforms.Android
             private const string BlobFolder = "_blobs";
             private const string BlobExtension = ".blob";
 
-            private record Entry(string Id, string Name, bool IsDirectory);
+            private record Entry(string Id, string Name, bool IsDirectory, long Modified = 0);
 
             private readonly Dictionary<string, List<Entry>> _listings = [];
             private string? _rootId;
@@ -108,13 +108,15 @@ namespace MoneyRecord.Platforms.Android
                     return cached;
                 var children = DocumentsContract.BuildChildDocumentsUriUsingTree(tree, parentId)!;
                 using var cursor = Resolver.Query(children,
-                    [DocumentsContract.Document.ColumnDocumentId, DocumentsContract.Document.ColumnDisplayName, DocumentsContract.Document.ColumnMimeType],
+                    [DocumentsContract.Document.ColumnDocumentId, DocumentsContract.Document.ColumnDisplayName, DocumentsContract.Document.ColumnMimeType,
+                        DocumentsContract.Document.ColumnLastModified],
                     null, null, null) ?? throw new IOException("The sync folder can't be listed");
                 var entries = new List<Entry>();
                 while (cursor.MoveToNext())
                 {
                     if (cursor.GetString(0) is { } id && cursor.GetString(1) is { } name)
-                        entries.Add(new Entry(id, name, cursor.GetString(2) == DocumentsContract.Document.MimeTypeDir));
+                        entries.Add(new Entry(id, name, cursor.GetString(2) == DocumentsContract.Document.MimeTypeDir,
+                            cursor.IsNull(3) ? 0 : cursor.GetLong(3)));
                 }
                 return _listings[parentId] = entries;
             }
@@ -213,6 +215,10 @@ namespace MoneyRecord.Platforms.Android
                     ? List(blobs).Where(e => !e.IsDirectory && e.Name.EndsWith(BlobExtension))
                         .Select(e => e.Name[..^BlobExtension.Length]).Where(SyncBlobs.IsHash).ToList()
                     : []);
+
+            // A provider that does not report a time gives 0: the blob then counts as old (the grace period is only a safety margin)
+            public Task<DateTimeOffset?> WrittenAsync(string hash) => Task.Run(() =>
+                FindBlob(hash, create: false) is { } file ? (DateTimeOffset?)DateTimeOffset.FromUnixTimeMilliseconds(file.Modified) : null);
 
             public Task DeleteBlobAsync(string hash) => Task.Run(() =>
             {

@@ -72,6 +72,27 @@ public sealed class SyncBlobsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Collecting_RemovesOnlyBlobsNoAttachmentNamesAnymore()
+    {
+        var kept = await AttachAsync("kept.jpg", [1, 2, 3]);
+        var gone = SyncBlobs.HashOf([9, 9]);
+        var store = new DirectorySyncStore(_folder);
+        await store.WriteBlobAsync(kept, [1]);
+        await store.WriteBlobAsync(gone, [2]);
+        var fresh = SyncBlobs.HashOf([8, 8]);
+        await store.WriteBlobAsync(fresh, [3]);
+        var twoDaysAgo = DateTime.UtcNow.AddDays(-2);
+        File.SetLastWriteTimeUtc(Path.Combine(_folder, "_blobs", kept + ".blob"), twoDaysAgo);
+        File.SetLastWriteTimeUtc(Path.Combine(_folder, "_blobs", gone + ".blob"), twoDaysAgo);
+
+        (await SyncBlobs.CollectAsync(_database, store, DateTimeOffset.UtcNow)).Should().Be(1);
+
+        (await store.HasAsync(kept)).Should().BeTrue();
+        (await store.HasAsync(gone)).Should().BeFalse();
+        (await store.HasAsync(fresh)).Should().BeTrue("a blob may have arrived before its row: it gets a day");
+    }
+
+    [Fact]
     public async Task TheBlobFolder_IsNotTakenForADevice()
     {
         var store = new DirectorySyncStore(_folder);
