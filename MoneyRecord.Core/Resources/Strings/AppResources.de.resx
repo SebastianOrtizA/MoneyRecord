@@ -3683,4 +3683,25 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Auf den gemeinsamen Ordner kann nicht zugegriffen werden. Prüfe, ob er noch existiert und die App ihn verwenden darf, und wähle ihn erneut aus.</value>
   </data>
+  <data name="SyncReceiptsTitle" xml:space="preserve">
+    <value>Belegdateien</value>
+  </data>
+  <data name="SyncReceiptsHint" xml:space="preserve">
+    <value>Sende die Belegfotos und PDFs dieses Geräts an deine anderen Geräte und hole ihre, wenn du einen Beleg öffnest. Dateien bis 10 MB, mit dem Sync-Schlüssel verschlüsselt. Standardmäßig aus; jedes Gerät entscheidet selbst.</value>
+  </data>
+  <data name="ReceiptDownload" xml:space="preserve">
+    <value>Laden</value>
+  </data>
+  <data name="ReceiptDownloading" xml:space="preserve">
+    <value>Beleg wird geladen…</value>
+  </data>
+  <data name="ReceiptTooLarge" xml:space="preserve">
+    <value>Zu groß zum Synchronisieren (über 10 MB)</value>
+  </data>
+  <data name="ReceiptSyncOff" xml:space="preserve">
+    <value>Aktiviere Belegdateien im Bildschirm Synchronisierung, um diesen Beleg zu laden.</value>
+  </data>
+  <data name="ReceiptUnavailable" xml:space="preserve">
+    <value>Dieser Beleg ist noch nicht auffindbar. Synchronisiere auf dem Gerät, das ihn hat, und versuche es erneut.</value>
+  </data>
 </root>

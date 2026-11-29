@@ -3684,4 +3684,25 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Le dossier partagé est inaccessible. Vérifiez qu'il existe toujours et que l'appli peut l'utiliser, puis choisissez-le à nouveau.</value>
   </data>
+  <data name="SyncReceiptsTitle" xml:space="preserve">
+    <value>Fichiers de reçus</value>
+  </data>
+  <data name="SyncReceiptsHint" xml:space="preserve">
+    <value>Envoie les photos et PDF de reçus de cet appareil vers tes autres appareils et récupère les leurs à l'ouverture d'un reçu. Fichiers jusqu'à 10 Mo, chiffrés avec la clé de synchronisation. Désactivé par défaut ; chaque appareil choisit.</value>
+  </data>
+  <data name="ReceiptDownload" xml:space="preserve">
+    <value>Télécharger</value>
+  </data>
+  <data name="ReceiptDownloading" xml:space="preserve">
+    <value>Téléchargement du reçu…</value>
+  </data>
+  <data name="ReceiptTooLarge" xml:space="preserve">
+    <value>Trop volumineux pour la synchronisation (plus de 10 Mo)</value>
+  </data>
+  <data name="ReceiptSyncOff" xml:space="preserve">
+    <value>Active les fichiers de reçus dans l'écran Synchronisation pour télécharger ce reçu.</value>
+  </data>
+  <data name="ReceiptUnavailable" xml:space="preserve">
+    <value>Ce reçu est introuvable pour le moment. Synchronise sur l'appareil qui l'a, puis réessaie.</value>
+  </data>
 </root>

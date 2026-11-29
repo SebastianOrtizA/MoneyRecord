@@ -26,16 +26,45 @@ namespace MoneyRecord.Helpers
                 if (transaction.PendingAttachments is not { } attachments)
                     continue;
 
-                db.Execute("DELETE FROM \"TransactionAttachment\" WHERE TransactionId = ?", transaction.Id);
+                // Rows that stay are kept (other devices hold a path against each row: a delete plus a new row would cut them off from
+                // the file); only removed rows go and only new ones come
+                var existing = db.Query<TransactionAttachment>("SELECT * FROM \"TransactionAttachment\" WHERE TransactionId = ?", transaction.Id)
+                    .ToDictionary(a => a.Id);
+                var kept = attachments.Where(a => a.Id > 0 && existing.ContainsKey(a.Id)).Select(a => a.Id).ToHashSet();
+                foreach (var gone in existing.Keys.Where(id => !kept.Contains(id)))
+                    db.Execute("DELETE FROM \"TransactionAttachment\" WHERE Id = ?", gone);
                 foreach (var attachment in attachments)
                 {
+                    if (kept.Contains(attachment.Id))
+                    {
+                        var row = existing[attachment.Id];
+                        // A draft of a receipt that is not on this device has no path: it never blanks one
+                        var path = string.IsNullOrEmpty(attachment.Path) ? row.Path : attachment.Path;
+                        if (row.Path != path || row.Kind != attachment.Kind || row.Name != attachment.Name || row.AddedDate != attachment.AddedDate)
+                        {
+                            db.Execute("UPDATE \"TransactionAttachment\" SET Path = ?, Kind = ?, Name = ?, AddedDate = ? WHERE Id = ?",
+                                path, (int)attachment.Kind, attachment.Name, attachment.AddedDate, attachment.Id);
+                        }
+                        continue;
+                    }
+
+                    // A copy of a receipt this device already has (a split's other part) points at the same file
+                    var localPath = attachment.Path;
+                    if (string.IsNullOrEmpty(localPath) && !string.IsNullOrEmpty(attachment.ContentHash))
+                    {
+                        localPath = db.ExecuteScalar<string>("SELECT Path FROM \"TransactionAttachment\" WHERE ContentHash = ? AND Path <> '' LIMIT 1",
+                            attachment.ContentHash) ?? attachment.Path;
+                    }
                     db.Insert(new TransactionAttachment
                     {
                         TransactionId = transaction.Id,
-                        Path = attachment.Path,
+                        Path = localPath,
                         Kind = attachment.Kind,
                         Name = attachment.Name,
-                        AddedDate = attachment.AddedDate
+                        AddedDate = attachment.AddedDate,
+                        // A receipt that is not on this device yet keeps its name for the other devices
+                        ContentHash = attachment.ContentHash,
+                        SizeBytes = attachment.SizeBytes
                     });
                 }
 

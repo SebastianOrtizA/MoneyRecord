@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
+using MoneyRecord.Helpers;
 using MoneyRecord.Models;
+using MoneyRecord.Services.Interfaces;
 using MoneyRecord.Services.Repositories;
 using MoneyRecord.Services.Sync.Lan;
 
@@ -61,7 +63,7 @@ namespace MoneyRecord.Services.Sync
         /// than <see cref="MaxBytes"/>, files that are gone and files that changed since they were hashed are left out. A failing
         /// store throws (the caller reports a folder or a link that cannot be reached); the stores before it have what was sent.
         /// </summary>
-        public static async Task<int> UploadAsync(DatabaseInitializer database, byte[] key, IReadOnlyList<IBlobStore> targets)
+        public static async Task<int> UploadAsync(DatabaseInitializer database, byte[] key, IReadOnlyList<IBlobStore> targets, IReceiptStore? receipts = null)
         {
             if (targets.Count == 0)
                 return 0;
@@ -85,7 +87,7 @@ namespace MoneyRecord.Services.Sync
                 byte[]? sealedBlob = null;
                 foreach (var row in group) // the same file attached twice: any copy will do
                 {
-                    sealedBlob = await TrySealAsync(key, hash, row.Path);
+                    sealedBlob = await TrySealAsync(key, hash, row.Path, receipts);
                     if (sealedBlob != null)
                         break;
                 }
@@ -101,20 +103,31 @@ namespace MoneyRecord.Services.Sync
             return sent;
         }
 
-        private static async Task<byte[]?> TrySealAsync(byte[] key, string hash, string path)
+        private static async Task<byte[]?> TrySealAsync(byte[] key, string hash, string path, IReceiptStore? receipts)
         {
             try
             {
-                if (!File.Exists(path) || new FileInfo(path).Length > MaxBytes)
+                byte[] plain;
+                if (File.Exists(path))
+                {
+                    if (new FileInfo(path).Length > MaxBytes)
+                        return null;
+                    plain = await File.ReadAllBytesAsync(path);
+                }
+                else if (receipts != null && File.Exists(path + ReceiptFiles.EncryptedSuffix))
+                {
+                    await using var stream = await receipts.OpenReadAsync(path); // decrypted in memory
+                    using var memory = new MemoryStream();
+                    await stream.CopyToAsync(memory);
+                    plain = memory.ToArray();
+                }
+                else
+                {
                     return null;
-                var plain = await File.ReadAllBytesAsync(path);
-                return HashOf(plain) == hash ? Seal(key, hash, plain) : null;
+                }
+                return plain.Length <= MaxBytes && HashOf(plain) == hash ? Seal(key, hash, plain) : null;
             }
-            catch (IOException)
-            {
-                return null;
-            }
-            catch (UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
             {
                 return null;
             }

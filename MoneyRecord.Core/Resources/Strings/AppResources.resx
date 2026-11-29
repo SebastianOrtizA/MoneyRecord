@@ -3737,4 +3737,25 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>The shared folder can't be reached. Check that it still exists and that the app may use it, then choose it again.</value>
   </data>
+  <data name="SyncReceiptsTitle" xml:space="preserve">
+    <value>Receipt files</value>
+  </data>
+  <data name="SyncReceiptsHint" xml:space="preserve">
+    <value>Send this device's receipt photos and PDFs to your other devices, and fetch theirs when you open a receipt. Files up to 10 MB, encrypted with the sync key. Off by default; each device chooses.</value>
+  </data>
+  <data name="ReceiptDownload" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="ReceiptDownloading" xml:space="preserve">
+    <value>Downloading receipt…</value>
+  </data>
+  <data name="ReceiptTooLarge" xml:space="preserve">
+    <value>Too large to sync (over 10 MB)</value>
+  </data>
+  <data name="ReceiptSyncOff" xml:space="preserve">
+    <value>Turn on receipt files on the Sync screen to download this receipt.</value>
+  </data>
+  <data name="ReceiptUnavailable" xml:space="preserve">
+    <value>Can't find this receipt yet. Sync on the device that has it, then try again.</value>
+  </data>
 </root>

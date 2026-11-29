@@ -85,6 +85,35 @@ public sealed class TransactionAttachmentTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Saving_again_keeps_the_rows_that_stay_and_only_changes_the_others()
+    {
+        var transaction = await SaveWithAsync(Attach("a.jpg"), Attach("b.jpg"));
+        var before = await _transactions.GetAttachmentsAsync(transaction.Id);
+        var stored = await Db.FindAsync<Transaction>(transaction.Id);
+        stored.PendingAttachments = [before[0], Attach("c.jpg")];
+
+        await _transactions.SaveAsync(stored);
+
+        var after = await _transactions.GetAttachmentsAsync(transaction.Id);
+        after.Select(a => a.Name).Should().Equal("a.jpg", "c.jpg");
+        after[0].Id.Should().Be(before[0].Id, "other devices hold their file against this row");
+    }
+
+    [Fact]
+    public async Task A_receipt_not_on_this_device_keeps_its_hash_and_never_loses_its_path_on_save()
+    {
+        var transaction = await SaveWithAsync(Attach("a.jpg"));
+        var row = (await _transactions.GetAttachmentsAsync(transaction.Id)).Single();
+        await Db.ExecuteAsync("UPDATE \"TransactionAttachment\" SET ContentHash = ? WHERE Id = ?", new string('a', 64), row.Id);
+        var stored = await Db.FindAsync<Transaction>(transaction.Id);
+        stored.PendingAttachments = [new TransactionAttachment { Id = row.Id, Path = "", Kind = row.Kind, Name = row.Name, AddedDate = row.AddedDate, ContentHash = new string('a', 64) }];
+
+        await _transactions.SaveAsync(stored);
+
+        (await _transactions.GetAttachmentsAsync(transaction.Id)).Single().Path.Should().Be(row.Path);
+    }
+
+    [Fact]
     public async Task Saving_an_empty_list_removes_them_and_clears_the_receipt()
     {
         var transaction = await SaveWithAsync(Attach("a.jpg"));

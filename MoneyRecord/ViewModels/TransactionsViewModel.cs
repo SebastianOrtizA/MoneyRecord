@@ -5,6 +5,7 @@ using MoneyRecord.Models;
 using MoneyRecord.Resources.Strings;
 using MoneyRecord.Services;
 using MoneyRecord.Services.Interfaces;
+using MoneyRecord.Services.Sync;
 using MoneyRecord.Views;
 
 namespace MoneyRecord.ViewModels
@@ -26,6 +27,7 @@ namespace MoneyRecord.ViewModels
         private readonly IAccountRepository _accountRepository;
         private readonly IErrorHandler _errorHandler;
         private readonly IFileOpener _fileOpener;
+        private readonly IReceiptDownloader _receiptDownloader;
         private readonly IDialogService _dialogService;
         private readonly INavigationService _navigationService;
         private readonly TransactionsDrillDown _drillDown;
@@ -156,11 +158,17 @@ namespace MoneyRecord.ViewModels
         partial void OnSelectedEntryChanged(LedgerEntry? value)
         {
             _ = LoadTripTextAsync(value);
+            SelectedAttachments.Clear();
+            foreach (var attachment in value?.Attachments ?? [])
+                SelectedAttachments.Add(attachment);
             SelectedSplitParts = SplitPartsOf(value);
             SplitSummaryText = SelectedSplitParts.Count > 0
                 ? string.Format(AppResources.SplitPaymentTotal, SplitTotalText(SelectedSplitParts), SelectedSplitParts.Count)
                 : string.Empty;
         }
+
+        /// <summary>The selected entry's attachments (a list the sheet can refresh one tile of, after a download).</summary>
+        public System.Collections.ObjectModel.ObservableCollection<TransactionAttachment> SelectedAttachments { get; } = [];
 
         /// <summary>The selected entry's receipt shown full screen.</summary>
         [ObservableProperty]
@@ -186,9 +194,10 @@ namespace MoneyRecord.ViewModels
         public TransactionsViewModel(PeriodViewModel period, IBalanceService balanceService, ILedgerService ledgerService, ITransactionRepository transactionRepository,
             IAccountRepository accountRepository, IErrorHandler errorHandler, IDialogService dialogService, INavigationService navigationService,
             TransactionsDrillDown drillDown, ITripService trips, ISwipeHintSettings swipeHint, ITransactionsViewSettings viewSettings,
-            ISavedFiltersStore savedFiltersStore, ICategoryRepository categoryRepository, IPayeeRepository payeeRepository, IFileOpener fileOpener)
+            ISavedFiltersStore savedFiltersStore, ICategoryRepository categoryRepository, IPayeeRepository payeeRepository, IFileOpener fileOpener, IReceiptDownloader receiptDownloader)
         {
             _fileOpener = fileOpener;
+            _receiptDownloader = receiptDownloader;
             _categoryRepository = categoryRepository;
             _payeeRepository = payeeRepository;
             _savedFiltersStore = savedFiltersStore;
@@ -495,16 +504,24 @@ namespace MoneyRecord.ViewModels
         [RelayCommand]
         private async Task OpenAttachmentAsync(TransactionAttachment attachment)
         {
-            if (attachment.IsPhoto)
-            {
-                OpenedPhotoPath = attachment.Path;
-                IsReceiptOpen = true;
-                return;
-            }
-
             try
             {
-                await _fileOpener.OpenAsync(attachment.Path, attachment.DisplayName);
+                // A receipt that came by sync is fetched first; the tile shows the file once it is here
+                if (await _receiptDownloader.EnsureAsync(attachment) is not { } path)
+                    return;
+                // The sheet may have been closed or moved to another entry while the file came
+                if (SelectedAttachments.IndexOf(attachment) is not (var index and >= 0))
+                    return;
+                SelectedAttachments[index] = attachment;
+
+                if (attachment.IsPhoto)
+                {
+                    OpenedPhotoPath = path;
+                    IsReceiptOpen = true;
+                    return;
+                }
+
+                await _fileOpener.OpenAsync(path, attachment.DisplayName);
             }
             catch (Exception ex)
             {

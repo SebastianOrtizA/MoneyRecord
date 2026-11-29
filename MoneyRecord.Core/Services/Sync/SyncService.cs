@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using MoneyRecord.Helpers;
+using MoneyRecord.Models;
 using MoneyRecord.Services.Interfaces;
 using MoneyRecord.Services.Repositories;
 using MoneyRecord.Services.Sync.Lan;
@@ -33,7 +34,23 @@ namespace MoneyRecord.Services.Sync
     /// <param name="FolderSupported">This device can use a shared folder.</param>
     /// <param name="FolderName">The chosen shared folder; null when none is chosen (or it can no longer be reached).</param>
     public sealed record SyncStatus(bool Supported, bool Enabled, bool CanListen, bool Listening, string DeviceName, IReadOnlyList<SyncPeer> Peers,
-        bool FolderSupported = false, string? FolderName = null);
+        bool FolderSupported = false, string? FolderName = null, bool ReceiptSync = false);
+
+    public enum ReceiptFetchResult
+    {
+        Done,
+
+        /// <summary>Receipt sync is off on this device.</summary>
+        Off,
+
+        /// <summary>The file is over the size limit and stays on the device that has it.</summary>
+        TooLarge,
+
+        /// <summary>No source has it now (the computer is away, the folder has not received it, the other device has the switch off).</summary>
+        Unavailable
+    }
+
+    public sealed record ReceiptFetch(ReceiptFetchResult Result, string? Path);
 
     public sealed record PairingCode(string Text, DateTimeOffset Expires);
 
@@ -70,6 +87,15 @@ namespace MoneyRecord.Services.Sync
         /// <summary>Stops syncing and forgets the key and the devices (the data stays).</summary>
         Task DisableAsync();
 
+        /// <summary>Turns the sending and fetching of receipt files on or off for this device.</summary>
+        Task SetReceiptSyncAsync(bool on);
+
+        /// <summary>
+        /// Brings the file of a receipt that arrived by sync onto this device (from the computer, the shared folder or the computer's
+        /// store) and gives the row its local path. Done also when the file is already here.
+        /// </summary>
+        Task<ReceiptFetch> FetchReceiptAsync(int attachmentId);
+
         /// <summary>Changes from another device were applied while the app was open.</summary>
         event Action? Changed;
     }
@@ -86,7 +112,8 @@ namespace MoneyRecord.Services.Sync
         Func<IReadOnlyList<string>>? localAddresses = null,
         Func<string, Task<(string Address, int Port)?>>? findComputer = null,
         ISyncBackground? background = null,
-        ISyncFolder? sharedFolder = null) : ISyncService
+        ISyncFolder? sharedFolder = null,
+        IReceiptStore? receipts = null) : ISyncService
     {
         private const int PreferredPort = 48731;
         private const int MaxNameLength = 64;
@@ -169,7 +196,8 @@ namespace MoneyRecord.Services.Sync
                     ? [.. profile.Devices.Select(d => new SyncPeer(d.DeviceId, d.Name, [], 0, "", d.LastSeen))]
                     : [.. profile.Peers];
             return new SyncStatus(secrets.IsSupported, profile != null, platform.CanListen, _server != null,
-                profile?.DeviceName ?? platform.DeviceName, peers, sharedFolder?.IsSupported ?? false, profile == null ? null : await SafeFolderNameAsync());
+                profile?.DeviceName ?? platform.DeviceName, peers, sharedFolder?.IsSupported ?? false, profile == null ? null : await SafeFolderNameAsync(),
+                profile?.ReceiptSync ?? false);
         }
 
         // ---- The devices that paired with this one (the listening side) ----
@@ -372,34 +400,28 @@ namespace MoneyRecord.Services.Sync
                 var find = findComputer ?? (id => LanBeacon.FindAsync(id, TimeSpan.FromSeconds(2)));
                 try
                 {
-                    await AttachmentHashes.FillAsync(database);
+                    await AttachmentHashes.FillAsync(database, receipts);
                     await engine.ExportAsync(store);
                     await engine.CompactAsync(store);
+
+                    // The computer keeps the receipt files of its own transactions for the phones that ask
+                    if (profile.ReceiptSync && profile.Certificate != null)
+                        await TryUploadReceiptsAsync(profile, [Store]);
 
                     // A copy of the list: a device removed meanwhile is simply not updated at the end
                     foreach (var peer in profile.Peers.ToList())
                     {
                         try
                         {
-                            var authSecret = Convert.FromBase64String(profile.AuthSecret);
-                            LanSyncSession session;
-                            try
-                            {
-                                session = await LanSyncSession.ConnectAsync(peer.Addresses, peer.Port, peer.Fingerprint, deviceId, authSecret);
-                            }
-                            catch (LanSyncException ex) when (ex.Failure == LanFailure.Unreachable)
-                            {
-                                // The computer may have another address now: ask the network, and remember it when it answers there
-                                if (await find(peer.DeviceId) is not { } found)
-                                    throw;
-                                var current = peer with { Addresses = [found.Address], Port = found.Port };
-                                session = await LanSyncSession.ConnectAsync(current.Addresses, current.Port, current.Fingerprint, deviceId, authSecret);
+                            var (session, current) = await ConnectPeerAsync(profile, peer, deviceId, find);
+                            if (current != null)
                                 moved[peer.DeviceId] = current;
-                            }
                             await using (session)
                             {
                                 await SyncStores.CopyMissingAsync(store, session);
                                 await SyncStores.CopyMissingAsync(session, store);
+                                if (profile.ReceiptSync)
+                                    await TryUploadReceiptsAsync(profile, [session]);
                             }
                             reached.Add(peer.DeviceId);
                         }
@@ -422,6 +444,8 @@ namespace MoneyRecord.Services.Sync
                                 await SyncStores.CopyMissingAsync(store, shared);
                                 await SyncStores.CopyMissingAsync(shared, store);
                                 openedFolder = shared;
+                                if (profile.ReceiptSync && shared is IBlobStore folderBlobs)
+                                    await TryUploadReceiptsAsync(profile, [folderBlobs]);
                                 // The computer not answering is no problem when the folder did the work (with several computers the
                                 // last one's outcome wins, as before)
                                 if (outcome == SyncOutcome.Unreachable)
@@ -478,6 +502,133 @@ namespace MoneyRecord.Services.Sync
             {
                 _busy.Release();
             }
+        }
+
+        /// <summary>Connects to a computer; when it moved, also returns the peer with the address it answered at.</summary>
+        private static async Task<(LanSyncSession Session, SyncPeer? Moved)> ConnectPeerAsync(
+            SyncProfile profile, SyncPeer peer, string deviceId, Func<string, Task<(string Address, int Port)?>> find)
+        {
+            var authSecret = Convert.FromBase64String(profile.AuthSecret);
+            try
+            {
+                return (await LanSyncSession.ConnectAsync(peer.Addresses, peer.Port, peer.Fingerprint, deviceId, authSecret), null);
+            }
+            catch (LanSyncException ex) when (ex.Failure == LanFailure.Unreachable)
+            {
+                // The computer may have another address now: ask the network, and remember it when it answers there
+                if (await find(peer.DeviceId) is not { } found)
+                    throw;
+                var current = peer with { Addresses = [found.Address], Port = found.Port };
+                return (await LanSyncSession.ConnectAsync(current.Addresses, current.Port, current.Fingerprint, deviceId, authSecret), current);
+            }
+        }
+
+        /// <summary>
+        /// Sends the receipt files to the stores that lack them. Best effort: a store that fails now is tried again next sync, and the
+        /// change files (which already travelled) are what the outcome is about.
+        /// </summary>
+        private async Task TryUploadReceiptsAsync(SyncProfile profile, IReadOnlyList<IBlobStore> targets)
+        {
+            try
+            {
+                await SyncBlobs.UploadAsync(database, Convert.FromBase64String(profile.Key), targets, receipts);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+            }
+        }
+
+        public async Task SetReceiptSyncAsync(bool on) =>
+            await UpdateProfileAsync(profile =>
+            {
+                if (profile.ReceiptSync == on)
+                    return false;
+                profile.ReceiptSync = on;
+                return true;
+            });
+
+        public async Task<ReceiptFetch> FetchReceiptAsync(int attachmentId)
+        {
+            if (receipts == null || await LoadAsync() is not { ReceiptSync: true } profile)
+                return new ReceiptFetch(ReceiptFetchResult.Off, null);
+
+            var db = await database.GetConnectionAsync();
+            if (await db.FindAsync<TransactionAttachment>(attachmentId) is not { } row || !SyncBlobs.IsHash(row.ContentHash))
+                return new ReceiptFetch(ReceiptFetchResult.Unavailable, null);
+            if (row.SizeBytes > SyncBlobs.MaxBytes)
+                return new ReceiptFetch(ReceiptFetchResult.TooLarge, null);
+            if (!string.IsNullOrEmpty(row.Path) && ReceiptFiles.Exists(row.Path))
+                return new ReceiptFetch(ReceiptFetchResult.Done, row.Path);
+
+            var key = Convert.FromBase64String(profile.Key);
+            var hash = row.ContentHash!;
+            byte[]? plain = null;
+            // The cheap sources first (this device's own store, then the shared folder); the network only when they miss. No sync lock:
+            // reading a blob changes nothing the sync engine works on
+            if (profile.Certificate != null)
+                plain = await SyncBlobs.FetchAsync(key, hash, [Store]); // the phones' uploads
+            if (plain == null && sharedFolder != null)
+            {
+                try
+                {
+                    if (await Task.Run(sharedFolder.Open) is IBlobStore folder)
+                        plain = await SyncBlobs.FetchAsync(key, hash, [folder]);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                }
+            }
+            if (plain == null && profile.Peers.Count > 0)
+            {
+                var sessions = new List<LanSyncSession>();
+                try
+                {
+                    var deviceId = await syncState.GetDeviceIdAsync();
+                    var find = findComputer ?? (id => LanBeacon.FindAsync(id, TimeSpan.FromSeconds(2)));
+                    foreach (var peer in profile.Peers.ToList())
+                    {
+                        try
+                        {
+                            var (session, _) = await ConnectPeerAsync(profile, peer, deviceId, find);
+                            sessions.Add(session);
+                            plain = await SyncBlobs.FetchAsync(key, hash, [session]);
+                            if (plain != null)
+                                break;
+                        }
+                        catch (LanSyncException)
+                        {
+                            // Away from home
+                        }
+                    }
+                }
+                finally
+                {
+                    foreach (var session in sessions)
+                        await session.DisposeAsync();
+                }
+            }
+            if (plain == null)
+                return new ReceiptFetch(ReceiptFetchResult.Unavailable, null);
+
+            var path = Path.Combine(paths.ReceiptsFolder, Guid.NewGuid().ToString("N") + (row.IsPdf ? ".pdf" : ".jpg"));
+            await receipts.SaveAsync(path, new MemoryStream(plain));
+            await database.RunInTransactionAsync(conn =>
+            {
+                // Path and ReceiptPhotoPath are local-only: not a change to send (it would win over another device's newer row).
+                // Every row with this file gets the path (a split's parts attach the same receipt)
+                conn.Execute("UPDATE SyncState SET Applying = 1 WHERE Id = 1");
+                try
+                {
+                    conn.Execute("UPDATE \"TransactionAttachment\" SET Path = ? WHERE ContentHash = ? AND (Path IS NULL OR Path = '')", path, hash);
+                    conn.Execute("UPDATE \"Transaction\" SET ReceiptPhotoPath = ? WHERE (ReceiptPhotoPath IS NULL OR ReceiptPhotoPath = '') AND Id IN " +
+                        "(SELECT TransactionId FROM \"TransactionAttachment\" WHERE ContentHash = ? AND Path = ? AND Kind = 0)", path, hash, path);
+                }
+                finally
+                {
+                    conn.Execute("UPDATE SyncState SET Applying = 0 WHERE Id = 1");
+                }
+            });
+            return new ReceiptFetch(ReceiptFetchResult.Done, path);
         }
 
         public async Task<bool> PickFolderAsync()

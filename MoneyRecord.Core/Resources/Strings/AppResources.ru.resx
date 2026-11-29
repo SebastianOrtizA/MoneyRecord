@@ -3685,4 +3685,25 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Общая папка недоступна. Убедитесь, что она существует и приложению разрешён доступ, затем выберите её снова.</value>
   </data>
+  <data name="SyncReceiptsTitle" xml:space="preserve">
+    <value>Файлы чеков</value>
+  </data>
+  <data name="SyncReceiptsHint" xml:space="preserve">
+    <value>Отправляй фото и PDF чеков этого устройства на другие устройства и получай их файлы при открытии чека. Файлы до 10 МБ, зашифрованы ключом синхронизации. По умолчанию выключено; каждое устройство решает само.</value>
+  </data>
+  <data name="ReceiptDownload" xml:space="preserve">
+    <value>Скачать</value>
+  </data>
+  <data name="ReceiptDownloading" xml:space="preserve">
+    <value>Загрузка чека…</value>
+  </data>
+  <data name="ReceiptTooLarge" xml:space="preserve">
+    <value>Слишком большой для синхронизации (более 10 МБ)</value>
+  </data>
+  <data name="ReceiptSyncOff" xml:space="preserve">
+    <value>Включи файлы чеков на экране «Синхронизация», чтобы скачать этот чек.</value>
+  </data>
+  <data name="ReceiptUnavailable" xml:space="preserve">
+    <value>Этот чек пока не найден. Синхронизируйся на устройстве, где он есть, и повтори попытку.</value>
+  </data>
 </root>

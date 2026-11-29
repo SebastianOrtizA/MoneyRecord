@@ -7,6 +7,7 @@ using MoneyRecord.Models;
 using MoneyRecord.Resources.Strings;
 using MoneyRecord.Services;
 using MoneyRecord.Services.Interfaces;
+using MoneyRecord.Services.Sync;
 
 namespace MoneyRecord.ViewModels
 {
@@ -44,6 +45,7 @@ namespace MoneyRecord.ViewModels
         private readonly IReceiptScanner _receiptScanner;
         private readonly IReceiptStore _receiptStore;
         private readonly IFileOpener _fileOpener;
+        private readonly IReceiptDownloader _receiptDownloader;
         private readonly TimeProvider _clock;
         private readonly ILogger<AddTransactionViewModel> _logger;
 
@@ -498,7 +500,7 @@ namespace MoneyRecord.ViewModels
                 UseSpecificDay = false;
         }
 
-        public AddTransactionViewModel(IAccountRepository accountRepository, ICategoryRepository categoryRepository, IBalanceService balanceService, ITransactionRepository transactionRepository, IBudgetRepository budgetRepository, IRecurringTransactionRepository recurringTransactionRepository, IRecurringTransactionService recurringService, INavigationService navigationService, IErrorHandler errorHandler, IDialogService dialogService, IAppPaths paths, IEntryDefaultsService entryDefaults, IReminderService reminders, IExchangeRateService exchangeRates, IConversionService conversion, IPayeeService payeeService, ISplitService splitService, PocketCoverPrompt pocketCover, ITripService trips, IReceiptScanner receiptScanner, IFileOpener fileOpener, IReceiptStore receiptStore, IQuickEntryService quickEntries, TimeProvider clock, ILogger<AddTransactionViewModel> logger)
+        public AddTransactionViewModel(IAccountRepository accountRepository, ICategoryRepository categoryRepository, IBalanceService balanceService, ITransactionRepository transactionRepository, IBudgetRepository budgetRepository, IRecurringTransactionRepository recurringTransactionRepository, IRecurringTransactionService recurringService, INavigationService navigationService, IErrorHandler errorHandler, IDialogService dialogService, IAppPaths paths, IEntryDefaultsService entryDefaults, IReminderService reminders, IExchangeRateService exchangeRates, IConversionService conversion, IPayeeService payeeService, ISplitService splitService, PocketCoverPrompt pocketCover, ITripService trips, IReceiptScanner receiptScanner, IFileOpener fileOpener, IReceiptStore receiptStore, IQuickEntryService quickEntries, TimeProvider clock, ILogger<AddTransactionViewModel> logger, IReceiptDownloader receiptDownloader)
         {
             _accountRepository = accountRepository;
             _categoryRepository = categoryRepository;
@@ -523,6 +525,7 @@ namespace MoneyRecord.ViewModels
             _receiptScanner = receiptScanner;
             _receiptStore = receiptStore;
             _fileOpener = fileOpener;
+            _receiptDownloader = receiptDownloader;
             _clock = clock;
             SplitParts.CollectionChanged += (_, _) =>
             {
@@ -1627,7 +1630,14 @@ namespace MoneyRecord.ViewModels
         {
             try
             {
-                await _fileOpener.OpenAsync(attachment.Path, attachment.DisplayName);
+                // A receipt that came by sync is fetched first; the tile shows the file once it is here
+                if (await _receiptDownloader.EnsureAsync(attachment) is not { } path)
+                    return;
+                // Removed, or the form left, while the file came
+                if (Attachments.IndexOf(attachment) is not (var index and >= 0))
+                    return;
+                Attachments[index] = attachment;
+                await _fileOpener.OpenAsync(path, attachment.DisplayName);
             }
             catch (Exception ex)
             {

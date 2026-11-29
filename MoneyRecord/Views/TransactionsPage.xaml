@@ -410,7 +410,7 @@
                 <!-- Attachments: tap a photo for the full picture, a PDF opens in the PDF viewer -->
                 <ScrollView Orientation="Horizontal" IsVisible="{Binding SelectedEntry.HasReceipt}"
                             HorizontalScrollBarVisibility="Never">
-                    <HorizontalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding SelectedEntry.Attachments}">
+                    <HorizontalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding SelectedAttachments}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="models:TransactionAttachment">
                                 <Border HeightRequest="160" WidthRequest="160"
@@ -430,6 +430,14 @@
                                             <Label Text="{Binding DisplayName}" FontSize="12" MaxLines="2"
                                                    LineBreakMode="MiddleTruncation" HorizontalTextAlignment="Center" />
                                         </VerticalStackLayout>
+                                        <Grid IsVisible="{Binding IsMissingHere}" BackgroundColor="{AppThemeBinding Light=#F5F5F5, Dark=#2D2D2D}">
+                                            <VerticalStackLayout VerticalOptions="Center" Spacing="4" Padding="8">
+                                                <Label Text="&#xF0162;" FontFamily="MaterialDesignIcons" FontSize="40" HorizontalOptions="Center" TextColor="{AppThemeBinding Light=#666666, Dark=#AAAAAA}" />
+                                                <Label Text="{Binding DisplayName}" FontSize="12" MaxLines="1" LineBreakMode="MiddleTruncation" HorizontalTextAlignment="Center" IsVisible="{Binding IsPdf}" />
+                                                <Label Text="{ext:Localize ReceiptDownload}" FontSize="12" HorizontalTextAlignment="Center" IsVisible="{Binding IsTooLarge, Converter={StaticResource InvertedBoolConverter}}" />
+                                                <Label Text="{ext:Localize ReceiptTooLarge}" FontSize="12" HorizontalTextAlignment="Center" IsVisible="{Binding IsTooLarge}" />
+                                            </VerticalStackLayout>
+                                        </Grid>
                                     </Grid>
                                 </Border>
                             </DataTemplate>

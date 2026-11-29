@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using MoneyRecord.Models;
+using MoneyRecord.Services.Interfaces;
 using MoneyRecord.Services.Repositories;
 
 namespace MoneyRecord.Helpers
@@ -11,7 +12,7 @@ namespace MoneyRecord.Helpers
     public static class AttachmentHashes
     {
         /// <summary>Hashes the files; returns how many rows were updated. A file that is gone or unreadable is skipped (tried again next time).</summary>
-        public static async Task<int> FillAsync(DatabaseInitializer database)
+        public static async Task<int> FillAsync(DatabaseInitializer database, IReceiptStore? receipts = null)
         {
             var db = await database.GetConnectionAsync();
             var pending = await db.QueryAsync<TransactionAttachment>(
@@ -21,16 +22,17 @@ namespace MoneyRecord.Helpers
             {
                 try
                 {
-                    if (!File.Exists(attachment.Path))
+                    // An encrypted receipt (database encryption on) is read through the store, in memory
+                    Stream? opened = File.Exists(attachment.Path) ? File.OpenRead(attachment.Path)
+                        : receipts != null && File.Exists(attachment.Path + ReceiptFiles.EncryptedSuffix) ? await receipts.OpenReadAsync(attachment.Path)
+                        : null;
+                    if (opened == null)
                         continue;
-                    await using var stream = File.OpenRead(attachment.Path);
+                    await using var stream = opened;
                     var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream)).ToLowerInvariant();
                     hashed.Add((attachment.Id, hash, stream.Length));
                 }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
                 {
                 }
             }

@@ -3683,4 +3683,25 @@
   <data name="SyncFolderUnavailable" xml:space="preserve">
     <value>Impossibile raggiungere la cartella condivisa. Controlla che esista ancora e che l'app possa usarla, poi sceglila di nuovo.</value>
   </data>
+  <data name="SyncReceiptsTitle" xml:space="preserve">
+    <value>File delle ricevute</value>
+  </data>
+  <data name="SyncReceiptsHint" xml:space="preserve">
+    <value>Invia le foto e i PDF delle ricevute di questo dispositivo agli altri tuoi dispositivi e scarica i loro quando apri una ricevuta. File fino a 10 MB, cifrati con la chiave di sincronizzazione. Disattivato di default; ogni dispositivo sceglie.</value>
+  </data>
+  <data name="ReceiptDownload" xml:space="preserve">
+    <value>Scarica</value>
+  </data>
+  <data name="ReceiptDownloading" xml:space="preserve">
+    <value>Download della ricevuta…</value>
+  </data>
+  <data name="ReceiptTooLarge" xml:space="preserve">
+    <value>Troppo grande per la sincronizzazione (oltre 10 MB)</value>
+  </data>
+  <data name="ReceiptSyncOff" xml:space="preserve">
+    <value>Attiva i file delle ricevute nella schermata Sincronizzazione per scaricare questa ricevuta.</value>
+  </data>
+  <data name="ReceiptUnavailable" xml:space="preserve">
+    <value>Questa ricevuta non è ancora disponibile. Sincronizza sul dispositivo che ce l'ha e riprova.</value>
+  </data>
 </root>

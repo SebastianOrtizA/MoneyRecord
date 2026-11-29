@@ -53,6 +53,31 @@ namespace MoneyRecord.ViewModels
         [NotifyPropertyChangedFor(nameof(HasFolder), nameof(NoFolder))]
         private string? folderName;
 
+        /// <summary>Receipt files travel from and to this device (the switch on the Sync page).</summary>
+        [ObservableProperty]
+        private bool receiptSync;
+
+        private bool _showingStatus;
+
+        partial void OnReceiptSyncChanged(bool value)
+        {
+            if (!_showingStatus)
+                SaveReceiptSyncCommand.Execute(value);
+        }
+
+        [RelayCommand]
+        private async Task SaveReceiptSyncAsync(bool on)
+        {
+            try
+            {
+                await sync.SetReceiptSyncAsync(on);
+            }
+            catch (Exception ex)
+            {
+                await errors.HandleAsync(ex, AppResources.SyncFailed);
+            }
+        }
+
         public ObservableCollection<SyncPeerRow> Peers { get; } = [];
 
         public bool ShowNotAvailable => !IsSupported;
@@ -79,6 +104,9 @@ namespace MoneyRecord.ViewModels
                 DeviceName = status.DeviceName;
                 FolderSupported = status.FolderSupported;
                 FolderName = status.FolderName;
+                _showingStatus = true;
+                ReceiptSync = status.ReceiptSync;
+                _showingStatus = false;
                 Peers.Clear();
                 foreach (var peer in status.Peers)
                     Peers.Add(new SyncPeerRow(peer.DeviceId, peer.Name, LastSyncText(peer.LastSync)));

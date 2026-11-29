@@ -29,6 +29,9 @@ namespace MoneyRecord.Services.Sync
 
         /// <summary>The devices that paired with this one (the computer: its phones).</summary>
         public List<SyncDevice> Devices { get; set; } = [];
+
+        /// <summary>Receipt files travel from and to this device (off by default; each device chooses for itself).</summary>
+        public bool ReceiptSync { get; set; }
     }
 
     /// <summary>Where <see cref="SyncProfile"/> is kept: Android secure storage, Windows DPAPI; none elsewhere (sync is not offered).</summary>

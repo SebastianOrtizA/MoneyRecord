@@ -88,7 +88,8 @@ public sealed class SyncServiceTests : IAsyncLifetime
         var state = new SyncStateService(database);
         var secrets = new MemorySecrets();
         var service = new SyncService(database, state, secrets, new Platform(canListen, name), paths,
-            new AccountRepository(database), new CategoryRepository(database), localAddresses: () => Loopback, findComputer: find, sharedFolder: shared);
+            new AccountRepository(database), new CategoryRepository(database), localAddresses: () => Loopback, findComputer: find, sharedFolder: shared,
+            receipts: new ReceiptStore(paths));
         var device = new Device { Folder = folder, Db = db, Database = database, Paths = paths, Service = service, State = state, Secrets = secrets };
         _devices.Add(device);
         return device;
@@ -373,4 +374,111 @@ public sealed class SyncServiceTests : IAsyncLifetime
 
     private static string JsonKey(MemorySecrets secrets) =>
         System.Text.Json.JsonSerializer.Deserialize<SyncProfile>(secrets.GetAsync().Result!)!.Key;
+
+    private static async Task<int> AddReceiptAsync(Device d, string name, byte[] content, long? size = null)
+    {
+        var account = new Account { Name = "Receipt Test Account", CreatedDate = new DateTime(2026, 1, 1) };
+        await d.Db.InsertAsync(account);
+        var category = new Category { Name = "Receipt Test Category", Type = CategoryType.Expense };
+        await d.Db.InsertAsync(category);
+        var transaction = new Transaction { Type = TransactionType.Expense, Amount = 5m, Date = new DateTime(2026, 3, 1), CategoryId = category.Id, AccountId = account.Id };
+        await d.Db.InsertAsync(transaction);
+        Directory.CreateDirectory(d.Paths.ReceiptsFolder);
+        var file = Path.Combine(d.Paths.ReceiptsFolder, name);
+        await File.WriteAllBytesAsync(file, content);
+        var attachment = new TransactionAttachment { TransactionId = transaction.Id, Path = file, Kind = AttachmentKind.Pdf, Name = name };
+        await d.Db.InsertAsync(attachment);
+        if (size != null)
+        {
+            await d.Db.ExecuteAsync("UPDATE \"TransactionAttachment\" SET ContentHash = ?, SizeBytes = ? WHERE Id = ?", SyncBlobs.HashOf(content), size, attachment.Id);
+        }
+        return attachment.Id;
+    }
+
+    [Fact]
+    public async Task AReceiptFile_TravelsFromTheComputerToThePhone_WhenItIsOpenedThere()
+    {
+        var pc = await NewDeviceAsync(true, "My PC");
+        var phone = await NewDeviceAsync(false, "My Phone");
+        await pc.Service.EnableAsync();
+        await phone.Service.PairAsync((await pc.Service.CreatePairingCodeAsync()).Text);
+        await pc.Service.SetReceiptSyncAsync(true);
+        await phone.Service.SetReceiptSyncAsync(true);
+        byte[] content = [1, 2, 3, 4, 5, 6, 7, 8];
+        await AddReceiptAsync(pc, "bill.pdf", content);
+
+        await pc.Service.SyncNowAsync(); // names the file and keeps its blob for the phones
+        await phone.Service.SyncNowAsync();
+        var row = (await phone.Db.Table<TransactionAttachment>().ToListAsync()).Should().ContainSingle().Subject;
+        row.IsMissingHere.Should().BeTrue();
+
+        var fetch = await phone.Service.FetchReceiptAsync(row.Id);
+
+        fetch.Result.Should().Be(ReceiptFetchResult.Done);
+        (await File.ReadAllBytesAsync(fetch.Path!)).Should().Equal(content);
+        (await phone.Db.Table<TransactionAttachment>().ToListAsync()).Single().Path.Should().Be(fetch.Path);
+        (await phone.Service.FetchReceiptAsync(row.Id)).Should().BeEquivalentTo(new { Result = ReceiptFetchResult.Done, fetch.Path }, "already here");
+    }
+
+    [Fact]
+    public async Task WithTheSwitchOff_NothingIsSentOrFetched()
+    {
+        var pc = await NewDeviceAsync(true, "My PC");
+        var phone = await NewDeviceAsync(false, "My Phone");
+        await pc.Service.EnableAsync();
+        await phone.Service.PairAsync((await pc.Service.CreatePairingCodeAsync()).Text);
+        await AddReceiptAsync(pc, "bill.pdf", [9, 9, 9]);
+
+        await pc.Service.SyncNowAsync();
+        await phone.Service.SyncNowAsync();
+
+        (await pc.Service.GetStatusAsync()).ReceiptSync.Should().BeFalse();
+        Directory.Exists(Path.Combine(pc.Paths.SyncFolder, "_blobs")).Should().BeFalse("the computer kept no blob");
+        var row = (await phone.Db.Table<TransactionAttachment>().ToListAsync()).Single();
+        (await phone.Service.FetchReceiptAsync(row.Id)).Result.Should().Be(ReceiptFetchResult.Off);
+    }
+
+    [Fact]
+    public async Task AFileOverTheLimit_IsNotFetched()
+    {
+        var pc = await NewDeviceAsync(true, "My PC");
+        var phone = await NewDeviceAsync(false, "My Phone");
+        await pc.Service.EnableAsync();
+        await phone.Service.PairAsync((await pc.Service.CreatePairingCodeAsync()).Text);
+        await phone.Service.SetReceiptSyncAsync(true);
+        await AddReceiptAsync(pc, "big.pdf", [1, 2, 3], size: SyncBlobs.MaxBytes + 1);
+        await pc.Service.SyncNowAsync();
+        await phone.Service.SyncNowAsync();
+
+        var row = (await phone.Db.Table<TransactionAttachment>().ToListAsync()).Single();
+
+        row.IsTooLarge.Should().BeTrue();
+        (await phone.Service.FetchReceiptAsync(row.Id)).Result.Should().Be(ReceiptFetchResult.TooLarge);
+    }
+
+    [Fact]
+    public async Task OpeningAReceipt_IsNotALocalEdit_SoItNeverUndoesAnotherDevicesChange()
+    {
+        var pc = await NewDeviceAsync(true, "My PC");
+        var phone = await NewDeviceAsync(false, "My Phone");
+        await pc.Service.EnableAsync();
+        await phone.Service.PairAsync((await pc.Service.CreatePairingCodeAsync()).Text);
+        await pc.Service.SetReceiptSyncAsync(true);
+        await phone.Service.SetReceiptSyncAsync(true);
+        var attachmentId = await AddReceiptAsync(pc, "bill.pdf", [1, 2, 3]);
+        await pc.Service.SyncNowAsync();
+        await phone.Service.SyncNowAsync();
+        var phoneRow = (await phone.Db.Table<TransactionAttachment>().ToListAsync()).Single();
+
+        // The computer deletes the transaction; the phone opens the receipt before it hears of that
+        await pc.Db.ExecuteAsync("DELETE FROM \"TransactionAttachment\"");
+        await pc.Db.ExecuteAsync("DELETE FROM \"Transaction\"");
+        (await phone.Service.FetchReceiptAsync(phoneRow.Id)).Result.Should().Be(ReceiptFetchResult.Done);
+        await pc.Service.SyncNowAsync();
+        await phone.Service.SyncNowAsync();
+        await pc.Service.SyncNowAsync();
+
+        (await pc.Db.Table<Transaction>().CountAsync()).Should().Be(0, "the download must not bring the transaction back");
+        attachmentId.Should().BeGreaterThan(0);
+    }
 }
