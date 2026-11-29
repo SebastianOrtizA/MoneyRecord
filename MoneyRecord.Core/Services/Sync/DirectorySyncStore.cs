@@ -81,8 +81,16 @@ namespace MoneyRecord.Services.Sync
 
         public Task DeleteBlobAsync(string hash)
         {
-            File.Delete(BlobOf(hash));
+            var file = BlobOf(hash);
+            if (File.Exists(file))
+                File.Delete(file);
             return Task.CompletedTask;
+        }
+
+        public Task<DateTimeOffset?> WrittenAsync(string hash)
+        {
+            var file = BlobOf(hash);
+            return Task.FromResult<DateTimeOffset?>(File.Exists(file) ? new DateTimeOffset(File.GetLastWriteTimeUtc(file), TimeSpan.Zero) : null);
         }
 
         public Task WriteBlobAsync(string hash, byte[] sealedBlob)

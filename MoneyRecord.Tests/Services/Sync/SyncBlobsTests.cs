@@ -79,11 +79,17 @@ public sealed class SyncBlobsTests : IAsyncLifetime
         var store = new DirectorySyncStore(_folder);
         await store.WriteBlobAsync(kept, [1]);
         await store.WriteBlobAsync(gone, [2]);
+        var fresh = SyncBlobs.HashOf([8, 8]);
+        await store.WriteBlobAsync(fresh, [3]);
+        var twoDaysAgo = DateTime.UtcNow.AddDays(-2);
+        File.SetLastWriteTimeUtc(Path.Combine(_folder, "_blobs", kept + ".blob"), twoDaysAgo);
+        File.SetLastWriteTimeUtc(Path.Combine(_folder, "_blobs", gone + ".blob"), twoDaysAgo);
 
-        (await SyncBlobs.CollectAsync(_database, store)).Should().Be(1);
+        (await SyncBlobs.CollectAsync(_database, store, DateTimeOffset.UtcNow)).Should().Be(1);
 
         (await store.HasAsync(kept)).Should().BeTrue();
         (await store.HasAsync(gone)).Should().BeFalse();
+        (await store.HasAsync(fresh)).Should().BeTrue("a blob may have arrived before its row: it gets a day");
     }
 
     [Fact]

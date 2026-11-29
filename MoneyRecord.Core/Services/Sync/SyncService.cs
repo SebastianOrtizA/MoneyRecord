@@ -584,7 +584,7 @@ namespace MoneyRecord.Services.Sync
             {
                 try
                 {
-                    await SyncBlobs.CollectAsync(database, store);
+                    await SyncBlobs.CollectAsync(database, store, _time.GetUtcNow());
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

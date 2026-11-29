@@ -29,12 +29,18 @@ namespace MoneyRecord.Services.Sync
 
         /// <summary>Removes a blob; one that is not there is no error.</summary>
         Task DeleteBlobAsync(string hash);
+
+        /// <summary>When the blob was last written (the store's own clock), or null when it is not there.</summary>
+        Task<DateTimeOffset?> WrittenAsync(string hash);
     }
 
     public static class SyncBlobs
     {
         /// <summary>The largest receipt file that travels; a larger one stays on its device (the owner's choice).</summary>
         public const long MaxBytes = 10 * 1024 * 1024;
+
+        /// <summary>How long an unreferenced blob is kept before the computer deletes it.</summary>
+        public static readonly TimeSpan CollectGrace = TimeSpan.FromDays(1);
 
         /// <summary>What a sealed blob can weigh at most: the file (it may not compress) plus the seal's header.</summary>
         public const int MaxSealedBytes = (int)MaxBytes + 1024;
@@ -147,18 +153,20 @@ namespace MoneyRecord.Services.Sync
 
         /// <summary>
         /// Deletes the blobs no attachment row names any more (the receipt or its transaction was deleted); returns how many. Only the
-        /// computer calls it, after applying what the phones sent. A blob whose row has not arrived yet is lost at worst once: the
-        /// device that holds the file uploads it again at its next sync.
+        /// computer calls it, after applying what the phones sent. Only blobs written more than <see cref="CollectGrace"/> ago go: a
+        /// blob can arrive before its row (a folder tool delivers in any order, a batch waits for a missing file, a phone syncs between
+        /// the apply and the collect), and a row that is not here yet must not cost its blob. Whatever is still lost the device that
+        /// holds the file uploads again at its next sync.
         /// </summary>
-        public static async Task<int> CollectAsync(DatabaseInitializer database, IListableBlobStore store)
+        public static async Task<int> CollectAsync(DatabaseInitializer database, IListableBlobStore store, DateTimeOffset now)
         {
             var db = await database.GetConnectionAsync();
-            var rows = await db.QueryAsync<TransactionAttachment>("SELECT * FROM \"TransactionAttachment\" WHERE ContentHash IS NOT NULL");
-            var used = rows.Select(r => r.ContentHash!).ToHashSet(StringComparer.Ordinal);
+            var used = (await db.QueryScalarsAsync<string>("SELECT DISTINCT ContentHash FROM \"TransactionAttachment\" WHERE ContentHash IS NOT NULL"))
+                .ToHashSet(StringComparer.Ordinal);
             var removed = 0;
             foreach (var hash in await store.HashesAsync())
             {
-                if (used.Contains(hash))
+                if (used.Contains(hash) || await store.WrittenAsync(hash) is not { } written || now - written < CollectGrace)
                     continue;
                 await store.DeleteBlobAsync(hash);
                 removed++;

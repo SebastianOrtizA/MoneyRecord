@@ -551,6 +551,33 @@ public sealed class SyncServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AnOrphanBlobInTheFolder_IsDeletedByTheComputerOnly()
+    {
+        var shared = Path.Combine(Path.GetTempPath(), $"moneyrecord-svc-shared-{Guid.NewGuid():N}");
+        var pc = await NewDeviceAsync(true, "My PC", shared: new FakeFolder(shared));
+        var phone = await NewDeviceAsync(false, "My Phone", shared: new FakeFolder(shared));
+        try
+        {
+            await pc.Service.EnableAsync();
+            await phone.Service.PairAsync((await pc.Service.CreatePairingCodeAsync()).Text);
+            var store = new DirectorySyncStore(shared);
+            var orphan = SyncBlobs.HashOf([4, 2]);
+            await store.WriteBlobAsync(orphan, [1]);
+            File.SetLastWriteTimeUtc(Path.Combine(shared, "_blobs", orphan + ".blob"), DateTime.UtcNow.AddDays(-2));
+
+            await phone.Service.SyncNowAsync();
+            (await store.HasAsync(orphan)).Should().BeTrue("a phone never collects");
+
+            await pc.Service.SyncNowAsync();
+            (await store.HasAsync(orphan)).Should().BeFalse();
+        }
+        finally
+        {
+            try { Directory.Delete(shared, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [Fact]
     public async Task WithTheSwitchOff_NothingIsSentOrFetched()
     {
         var pc = await NewDeviceAsync(true, "My PC");
