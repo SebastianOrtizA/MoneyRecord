@@ -16,7 +16,7 @@ namespace MoneyRecord.Services.Sync.Lan
     /// can list, read and write change files in the device's local store, and read a snapshot.
     /// </summary>
     public sealed class LanSyncServer(
-        X509Certificate2 certificate, byte[] syncKey, string deviceId, string deviceName, ISyncStore store,
+        X509Certificate2 certificate, byte[] initialKey, string deviceId, string deviceName, ISyncStore store,
         Func<Task<byte[]>> createSnapshot, ILanDeviceRegistry registry, TimeProvider? time = null, IBlobStore? blobs = null) : IAsyncDisposable
     {
         public const int Protocol = 1;
@@ -35,9 +35,13 @@ namespace MoneyRecord.Services.Sync.Lan
         private TcpListener? _listener;
         private Task? _accepting;
         private bool _disposed;
+        private volatile byte[][] _keys = [initialKey]; // the current key first, then the ones from before a rotation
 
         /// <summary>A device wrote change files into the store: they are ready to be applied.</summary>
         public event Action? StoreChanged;
+
+        /// <summary>The key a device that signs in is told to use (after a rotation), and the ones files may still be sealed with.</summary>
+        public void SetKeys(byte[] current, IEnumerable<byte[]> previous) => _keys = [current, .. previous];
 
         public int Port => ((IPEndPoint?)_listener?.LocalEndpoint)?.Port ?? 0;
 
@@ -176,7 +180,7 @@ namespace MoneyRecord.Services.Sync.Lan
                 _offers.Remove(offer); // good once
             }
             var own = await registry.RegisterAsync(peer, credentials["name"]);
-            return (true, [.. syncKey, .. own]);
+            return (true, [.. _keys[0], .. own]);
         }
         /// <summary>HMAC over the operation, the challenge and the device id, each length-prefixed (a MAC made for pairing is no use for signing in, and the parts cannot run into each other).</summary>
         internal static byte[] Mac(byte[] key, string op, byte[] nonce, string device)
@@ -220,6 +224,8 @@ namespace MoneyRecord.Services.Sync.Lan
                     StoreChanged?.Invoke();
                     return new LanMessage(new() { ["ok"] = "1" });
                 }
+                case "keys":
+                    return new LanMessage(new() { ["ok"] = "1" }, [.. _keys.SelectMany(k => k)]);
                 case "snapshot":
                     return new LanMessage(new() { ["ok"] = "1" }, await createSnapshot());
                 case "blob-has" or "blob-get" or "blob-put":
@@ -249,7 +255,7 @@ namespace MoneyRecord.Services.Sync.Lan
                 }
                 default:
                 {
-                    if (request.Body == null || request.Body.Length > SyncBlobs.MaxSealedBytes || SyncBlobs.Open(syncKey, hash, request.Body) == null)
+                    if (request.Body == null || request.Body.Length > SyncBlobs.MaxSealedBytes || SyncBlobs.Open(_keys, hash, request.Body) == null)
                         return Reply("error", "bad");
                     await _storeLock.WaitAsync(_stop.Token);
                     try { await blobs.WriteBlobAsync(hash, request.Body); }

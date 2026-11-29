@@ -33,6 +33,24 @@ namespace MoneyRecord.Services.Sync
             return result;
         }
 
+        /// <summary>Opens with the first key that fits (the current key, then the ones from before a rotation).</summary>
+        /// <exception cref="CryptographicException">No key fits, another name, a changed or unknown file.</exception>
+        public static byte[] Open(IReadOnlyList<byte[]> keys, string name, byte[] sealedData)
+        {
+            for (var i = 0; i < keys.Count - 1; i++)
+            {
+                try
+                {
+                    return Open(keys[i], name, sealedData);
+                }
+                catch (CryptographicException)
+                {
+                    // Sealed with an older key: the next one
+                }
+            }
+            return Open(keys[^1], name, sealedData);
+        }
+
         /// <exception cref="CryptographicException">Wrong key, another name, a changed or unknown file.</exception>
         public static byte[] Open(byte[] key, string name, byte[] sealedData)
         {

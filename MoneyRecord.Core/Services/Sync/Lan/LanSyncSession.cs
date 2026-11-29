@@ -191,6 +191,20 @@ namespace MoneyRecord.Services.Sync.Lan
         public async Task WriteBlobAsync(string hash, byte[] sealedBlob) =>
             await AskAsync(new LanMessage(LanMessage.Of("blob-put", ("hash", hash)).Header, sealedBlob));
 
+        /// <summary>The keys the computer uses now (first) and the ones before a rotation: how a phone learns of a new key. Null from a computer that does not say.</summary>
+        public async Task<IReadOnlyList<byte[]>?> KeysAsync()
+        {
+            try
+            {
+                var body = (await AskAsync(LanMessage.Of("keys"))).Body;
+                return body is { Length: > 0 } && body.Length % 32 == 0 ? [.. body.Chunk(32)] : null;
+            }
+            catch (LanSyncException ex) when (ex.Failure == LanFailure.Rejected)
+            {
+                return null; // an older computer that does not know the question
+            }
+        }
+
         /// <summary>The other device's whole data, for a device that is new or replaces its own (see <see cref="SyncEngine.ApplySnapshotAsync"/>).</summary>
         public async Task<byte[]> SnapshotAsync() =>
             (await AskAsync(LanMessage.Of("snapshot"))).Body ?? throw new LanSyncException(LanFailure.Rejected, "No snapshot.");

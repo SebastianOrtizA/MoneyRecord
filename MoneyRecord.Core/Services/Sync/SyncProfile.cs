@@ -16,6 +16,9 @@ namespace MoneyRecord.Services.Sync
         /// <summary>The 256-bit sync key (it encrypts the change files), base64.</summary>
         public string Key { get; set; } = "";
 
+        /// <summary>Keys from before a rotation (newest first), base64: files sealed with them still open until every device is on the new key.</summary>
+        public List<string> PreviousKeys { get; set; } = [];
+
         /// <summary>This device's own secret for signing in to the device it paired with, base64; empty on the listening side.</summary>
         public string AuthSecret { get; set; } = "";
 
@@ -32,6 +35,9 @@ namespace MoneyRecord.Services.Sync
 
         /// <summary>Receipt files travel from and to this device (off by default; each device chooses for itself).</summary>
         public bool ReceiptSync { get; set; }
+
+        /// <summary>A rotation changed the key but the files in the computer's store or the shared folder are not all sealed under it yet (tried again at the next sync).</summary>
+        public bool ResealPending { get; set; }
     }
 
     /// <summary>Where <see cref="SyncProfile"/> is kept: Android secure storage, Windows DPAPI; none elsewhere (sync is not offered).</summary>

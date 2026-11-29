@@ -90,7 +90,7 @@ namespace MoneyRecord.Platforms.Android
         /// The store over the tree. Listings are cached for the life of the store (one sync run): a provider like Drive is slow to list,
         /// and a run reads each folder once. A file is written under a temporary name and renamed, so a reader never sees half of it.
         /// </summary>
-        private sealed class SafSyncStore(Uri tree) : IPrunableSyncStore, IBlobStore
+        private sealed class SafSyncStore(Uri tree) : IPrunableSyncStore, IListableBlobStore
         {
             private const string Extension = ".chg";
             private const string TempSuffix = ".tmp";
@@ -206,6 +206,22 @@ namespace MoneyRecord.Platforms.Android
                 using var memory = new MemoryStream();
                 input.CopyTo(memory);
                 return (byte[]?)memory.ToArray();
+            });
+
+            public Task<IReadOnlyList<string>> HashesAsync() => Task.Run<IReadOnlyList<string>>(() =>
+                Root(create: false) is { } root && Folder(root, BlobFolder, create: false) is { } blobs
+                    ? List(blobs).Where(e => !e.IsDirectory && e.Name.EndsWith(BlobExtension))
+                        .Select(e => e.Name[..^BlobExtension.Length]).Where(SyncBlobs.IsHash).ToList()
+                    : []);
+
+            public Task DeleteBlobAsync(string hash) => Task.Run(() =>
+            {
+                if (FindBlob(hash, create: false) is not { } file)
+                    return;
+                if (!DocumentsContract.DeleteDocument(Resolver, DocumentUri(tree, file.Id)))
+                    throw new IOException("The sync folder can't delete a file");
+                if (Root(create: false) is { } root && Folder(root, BlobFolder, create: false) is { } blobs)
+                    List(blobs).Remove(file);
             });
 
             public Task WriteBlobAsync(string hash, byte[] sealedBlob) => Task.Run(() =>

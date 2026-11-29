@@ -214,6 +214,63 @@ public sealed class SyncServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RemovingAPhone_RotatesTheKey_SealsTheFolderAgain_AndTheOtherPhoneFollows()
+    {
+        var shared = Path.Combine(Path.GetTempPath(), $"moneyrecord-shared-{Guid.NewGuid():N}");
+        try
+        {
+            var pc = await NewDeviceAsync(true, "My PC", shared: new FakeFolder(shared));
+            var removed = await NewDeviceAsync(false, "Lost Phone");
+            var kept = await NewDeviceAsync(false, "My Phone");
+            await pc.Service.EnableAsync();
+            await removed.Service.PairAsync((await pc.Service.CreatePairingCodeAsync()).Text);
+            await kept.Service.PairAsync((await pc.Service.CreatePairingCodeAsync()).Text);
+            await removed.Service.SyncNowAsync();
+            await kept.Service.SyncNowAsync();
+            await pc.Db.InsertAsync(new Category { Name = "Test Category Before", Type = CategoryType.Expense });
+            await pc.Service.SyncNowAsync(); // the folder now holds the computer's files, under the first key
+            var oldKey = Convert.FromBase64String(JsonDocumentKey(await pc.Secrets.GetAsync()));
+            var stolen = await removed.Secrets.GetAsync();
+
+            await pc.Service.RemovePeerAsync((await pc.Service.GetStatusAsync()).Peers.Single(p => p.Name == "Lost Phone").DeviceId);
+
+            var newKey = Convert.FromBase64String(JsonDocumentKey(await pc.Secrets.GetAsync()));
+            newKey.Should().NotEqual(oldKey);
+            var folder = new DirectorySyncStore(shared);
+            var files = 0;
+            foreach (var device in await folder.DevicesAsync())
+            {
+                foreach (var seq in await folder.SeqsAsync(device))
+                {
+                    var data = (await folder.ReadAsync(device, seq))!;
+                    var name = $"{device}/{seq:D8}";
+                    ((Action)(() => SyncCrypto.Open(oldKey, name, data))).Should().Throw<System.Security.Cryptography.CryptographicException>("the removed device holds the old key");
+                    SyncCrypto.Open(newKey, name, data).Should().NotBeEmpty();
+                    files++;
+                }
+            }
+            files.Should().BeGreaterThan(0);
+
+            // The phone that stays learns the key when it signs in, and keeps syncing, in both directions
+            await kept.Db.InsertAsync(new Category { Name = "Test Category After", Type = CategoryType.Expense });
+            var arrived = new TaskCompletionSource();
+            pc.Service.Changed += () => arrived.TrySetResult();
+            (await kept.Service.SyncNowAsync()).Should().Be(SyncOutcome.Done);
+            await arrived.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            JsonDocumentKey(await kept.Secrets.GetAsync()).Should().Be(Convert.ToBase64String(newKey));
+            (await NamesAsync(pc, "Category")).Should().Contain("Test Category After");
+            (await NamesAsync(kept, "Category")).Should().Contain("Test Category Before");
+            stolen.Should().NotBeNull();
+        }
+        finally
+        {
+            try { Directory.Delete(shared, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    private static string JsonDocumentKey(string? profile) => System.Text.Json.JsonDocument.Parse(profile!).RootElement.GetProperty("Key").GetString()!;
+
+    [Fact]
     public async Task ThroughASharedFolder_TheDevicesSyncWithoutTheComputerAnswering()
     {
         var shared = Path.Combine(Path.GetTempPath(), $"moneyrecord-shared-{Guid.NewGuid():N}");
