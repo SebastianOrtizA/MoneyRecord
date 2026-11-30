@@ -84,6 +84,9 @@ position between visits: that is why every route swipes to the top or bottom fir
 right (982,230).
 
 Other known spots (device pixels):
+- Sync (`go sync`), not paired: "Connect to a device" (540,949) opens the code dialog (`text` the `moneyrecord-sync:1:…` code, Connect (890,1015),
+  then "Replace and connect" (766,1368)). Paired: Sync now (220,835), receipt switch (924,1656); swipe up for the devices list.
+  The emulator reaches a Windows-app listener on this PC's LAN address as is.
 - Home: total balance card (540,504) opens Manage Accounts (a currency line, with several currencies, filters it); Recent "See all" is at the card's top right. Reports tab: Expenses / Incomes / Trends top tabs at y≈358.
 - Add Expense / Income form: the amount is focused with the keypad open (type, then `back` to close it); category grid
   row 1 at y=760 (x = 175 / 420 / 663 / 907), row 2 at y=980; Save is pinned at (540,2242); "More details" (540,1698)

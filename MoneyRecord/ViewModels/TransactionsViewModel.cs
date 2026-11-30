@@ -512,7 +512,9 @@ namespace MoneyRecord.ViewModels
                 // The sheet may have been closed or moved to another entry while the file came
                 if (SelectedAttachments.IndexOf(attachment) is not (var index and >= 0))
                     return;
-                SelectedAttachments[index] = attachment;
+                // Out and back in: putting the same object in its place leaves the tile as it was drawn
+                SelectedAttachments.RemoveAt(index);
+                SelectedAttachments.Insert(index, attachment);
 
                 if (attachment.IsPhoto)
                 {

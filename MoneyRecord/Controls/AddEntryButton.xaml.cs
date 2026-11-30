@@ -2,7 +2,7 @@ using MoneyRecord.ViewModels;
 
 namespace MoneyRecord.Controls
 {
-    public partial class AddEntryButton : ContentView
+    public partial class AddEntryButton : Grid
     {
         private readonly AddEntryViewModel _viewModel;
 

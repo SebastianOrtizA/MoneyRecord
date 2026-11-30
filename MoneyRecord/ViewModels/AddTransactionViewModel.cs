@@ -1636,7 +1636,9 @@ namespace MoneyRecord.ViewModels
                 // Removed, or the form left, while the file came
                 if (Attachments.IndexOf(attachment) is not (var index and >= 0))
                     return;
-                Attachments[index] = attachment;
+                // Out and back in: putting the same object in its place leaves the tile as it was drawn
+                Attachments.RemoveAt(index);
+                Attachments.Insert(index, attachment);
                 await _fileOpener.OpenAsync(path, attachment.DisplayName);
             }
             catch (Exception ex)
