@@ -12,8 +12,13 @@ internal sealed class SyncTestDevice : IAsyncDisposable
     private readonly string _folder;
     private readonly SyncStateService _state;
 
-    private SyncTestDevice(SyncStateService state, SyncEngine engine, string folder, SQLiteAsyncConnection db)
+    private readonly DatabaseInitializer _database;
+    private readonly TimeProvider _time;
+
+    private SyncTestDevice(DatabaseInitializer database, TimeProvider time, SyncStateService state, SyncEngine engine, string folder, SQLiteAsyncConnection db)
     {
+        _database = database;
+        _time = time;
         _state = state;
         Engine = engine;
         _folder = folder;
@@ -22,6 +27,10 @@ internal sealed class SyncTestDevice : IAsyncDisposable
     }
 
     public SyncEngine Engine { get; }
+
+    /// <summary>This device's household channel, with its own key.</summary>
+    public SyncEngine Household(byte[] key, string baseCurrency = "USD") =>
+        new(_database, _state, key, _time, household: new HouseholdChannel(baseCurrency));
     public SQLiteAsyncConnection Db { get; }
     public DirectorySyncStore Store { get; }
     public string DeviceId { get; private set; } = "";
@@ -34,7 +43,7 @@ internal sealed class SyncTestDevice : IAsyncDisposable
         var db = await database.GetConnectionAsync();
         var state = new SyncStateService(database, time);
         await state.EnableAsync();
-        var device = new SyncTestDevice(state, new SyncEngine(database, state, key, time), folder, db);
+        var device = new SyncTestDevice(database, time, state, new SyncEngine(database, state, key, time), folder, db);
         device.DeviceId = await state.GetDeviceIdAsync();
         return device;
     }

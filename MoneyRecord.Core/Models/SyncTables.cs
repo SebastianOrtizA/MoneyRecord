@@ -31,6 +31,31 @@ namespace MoneyRecord.Models
 
         /// <summary>The last values of a deleted row as JSON (column name to value, foreign keys still local IDs), so a delete that turns out wrong can be undone.</summary>
         public string? Payload { get; set; }
+
+        /// <summary>Changed since it was last looked at for the household channel (a second "to send" mark, see <see cref="HouseholdSent"/>).</summary>
+        public bool HouseholdDirty { get; set; }
+    }
+
+    /// <summary>
+    /// What the household channel has sent to the partner (Stage 26.5): a row that leaves what is shared goes out as a delete (or, for an
+    /// account or category, as "no longer shared") only because it is known here that the partner has it.
+    /// </summary>
+    public class HouseholdSent
+    {
+        [PrimaryKey]
+        public string GlobalId { get; set; } = string.Empty;
+
+        /// <summary>The shared accounts a transaction or transfer was sent with, as global ids separated by spaces.</summary>
+        public string Accounts { get; set; } = string.Empty;
+
+        /// <summary>The private accounts and categories that were sent as "Private", as global ids separated by spaces.</summary>
+        public string Hidden { get; set; } = string.Empty;
+
+        /// <summary>The partner was told that it is gone or no longer shared.</summary>
+        public bool Removed { get; set; }
+
+        /// <summary>The row's clock when <see cref="Removed"/> was set: the same clock means that message may have to be written again.</summary>
+        public long RemovedClock { get; set; }
     }
 
     /// <summary>What the triggers saw change since the last <c>SyncStateService.MaterializeAsync</c>.</summary>
