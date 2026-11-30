@@ -13,7 +13,12 @@ namespace MoneyRecord.Services.Sync
     /// uses is undone everywhere, and a row that arrives for a deleted parent brings the parent back; a file whose rows have not
     /// arrived yet waits. See the Stage 26.0 prototype tests for the reasoning, and <see cref="SyncStores"/> for moving files.
     /// </summary>
-    public sealed class SyncEngine(DatabaseInitializer database, SyncStateService state, byte[] key, TimeProvider? time = null, IReadOnlyList<byte[]>? previousKeys = null)
+    /// <remarks>
+    /// With a <see cref="HouseholdChannel"/> the engine is the second, household channel (Stage 26.5): its own key and store, its own file
+    /// numbers, and only the shared rows and columns (see SyncEngine.Household.cs). It can only send so far.
+    /// </remarks>
+    public sealed partial class SyncEngine(DatabaseInitializer database, SyncStateService state, byte[] key, TimeProvider? time = null,
+        IReadOnlyList<byte[]>? previousKeys = null, HouseholdChannel? household = null)
     {
         public const int FormatVersion = 1;
         private readonly TimeProvider _time = time ?? TimeProvider.System;
@@ -61,6 +66,7 @@ namespace MoneyRecord.Services.Sync
         /// </summary>
         public async Task<int> ApplyAsync(ISyncStore store)
         {
+            RequirePersonalChannel();
             // Local edits not collected yet have no clock: without this they would lose to (or be undone by) an older remote change
             await state.MaterializeAsync();
             var me = (await StateRow()).DeviceId;
@@ -124,6 +130,8 @@ namespace MoneyRecord.Services.Sync
         /// </summary>
         public async Task<bool> CompactAsync(ISyncStore store, int every = CompactEvery)
         {
+            if (household != null)
+                return false; // a base file is the full state: not offered on the household channel (its files are few)
             await state.MaterializeAsync();
             var device = "";
             long seq = 0, baseSeq = 0;
@@ -181,6 +189,7 @@ namespace MoneyRecord.Services.Sync
         /// </summary>
         public async Task ApplySnapshotAsync(byte[] data, bool replaceLocalData)
         {
+            RequirePersonalChannel();
             var batch = Decode("snapshot", data);
             if (!replaceLocalData)
                 await state.MaterializeAsync(); // as in ApplyAsync: local edits get their clock before the merge
@@ -224,13 +233,13 @@ namespace MoneyRecord.Services.Sync
                 var row = db.Find<SyncState>(1);
                 if (row is not { Enabled: true })
                     throw new InvalidOperationException("Sync is off.");
-                var session = new Session(db, row, _time);
+                var session = new Session(db, row, _time, household);
                 work(session);
                 session.Save();
             });
 
         /// <summary>The work of one database transaction.</summary>
-        private sealed class Session(SQLiteConnection db, SyncState state, TimeProvider time)
+        private sealed partial class Session(SQLiteConnection db, SyncState state, TimeProvider time, HouseholdChannel? household)
         {
             private static readonly JsonElement NullValue = JsonSerializer.SerializeToElement<string?>(null);
             private readonly Dictionary<(string, int), string?> _gids = [];
@@ -241,17 +250,24 @@ namespace MoneyRecord.Services.Sync
 
             public void Save() => db.Execute("UPDATE SyncState SET LastClock = ? WHERE Id = 1", state.LastClock);
 
-            public long PeerSeq(string device) => db.Find<SyncPeerState>(device)?.LastSeq ?? 0;
+            /// <summary>Both channels number their files separately: the household channel's rows carry a prefix.</summary>
+            private string PeerPrefix => household == null ? "" : HouseholdPeerPrefix;
+
+            public long PeerSeq(string device) => db.Find<SyncPeerState>(PeerPrefix + device)?.LastSeq ?? 0;
 
             public void SetPeerSeq(string device, long seq) =>
-                db.InsertOrReplace(new SyncPeerState { DeviceId = device, LastSeq = seq, BaseSeq = BaseSeq(device) });
+                db.InsertOrReplace(new SyncPeerState { DeviceId = PeerPrefix + device, LastSeq = seq, BaseSeq = BaseSeq(device) });
 
-            public List<SyncPeerState> Devices() => db.Table<SyncPeerState>().ToList();
+            /// <summary>This channel's peer rows, with plain device ids.</summary>
+            public List<SyncPeerState> Devices() => db.Table<SyncPeerState>().ToList()
+                .Where(p => p.DeviceId.StartsWith(HouseholdPeerPrefix, StringComparison.Ordinal) == (household != null))
+                .Select(p => new SyncPeerState { DeviceId = p.DeviceId[PeerPrefix.Length..], LastSeq = p.LastSeq, BaseSeq = p.BaseSeq })
+                .ToList();
 
-            public long BaseSeq(string device) => db.Find<SyncPeerState>(device)?.BaseSeq ?? 0;
+            public long BaseSeq(string device) => db.Find<SyncPeerState>(PeerPrefix + device)?.BaseSeq ?? 0;
 
             public void SetBase(string device, long seq) =>
-                db.InsertOrReplace(new SyncPeerState { DeviceId = device, LastSeq = Math.Max(PeerSeq(device), seq), BaseSeq = seq });
+                db.InsertOrReplace(new SyncPeerState { DeviceId = PeerPrefix + device, LastSeq = Math.Max(PeerSeq(device), seq), BaseSeq = seq });
 
             private sealed class OccurrenceRow
             {
@@ -347,8 +363,9 @@ namespace MoneyRecord.Services.Sync
                     : new SyncChange(meta.TableName, meta.GlobalId, meta.Clock, meta.DeviceId, false, ToWire(meta.TableName, fields));
             }
 
-            public List<SyncChange> DirtyChanges() =>
-                db.Query<SyncMeta>("SELECT * FROM SyncMeta WHERE Dirty = 1 ORDER BY Clock")
+            public List<SyncChange> DirtyChanges() => household != null
+                ? HouseholdChanges()
+                : db.Query<SyncMeta>("SELECT * FROM SyncMeta WHERE Dirty = 1 ORDER BY Clock")
                     .Select(ToChange).OfType<SyncChange>().ToList();
 
             public void MarkExported(SyncBatch batch)
@@ -358,7 +375,10 @@ namespace MoneyRecord.Services.Sync
                     var meta = db.Find<SyncMeta>(change.GlobalId);
                     if (meta != null && meta.Clock == change.Clock && meta.DeviceId == change.DeviceId)
                     {
-                        meta.Dirty = false;
+                        if (household == null)
+                            meta.Dirty = false;
+                        else
+                            meta.HouseholdDirty = false;
                         db.Update(meta);
                     }
                 }
@@ -511,6 +531,7 @@ namespace MoneyRecord.Services.Sync
                 meta.Clock = SyncClock.Tick(state, time);
                 meta.DeviceId = state.DeviceId;
                 meta.Dirty = true;
+                meta.HouseholdDirty = true;
             }
 
             /// <summary>Inserts or updates a row from wire values (keeping <paramref name="hintLocalId"/> as its ID when it had one); returns its local ID.</summary>
@@ -603,8 +624,10 @@ namespace MoneyRecord.Services.Sync
 
             public SyncBatch Snapshot()
             {
-                var changes = db.Query<SyncMeta>("SELECT * FROM SyncMeta").Select(ToChange).OfType<SyncChange>().ToList();
-                var peers = db.Table<SyncPeerState>().ToDictionary(p => p.DeviceId, p => p.LastSeq);
+                var changes = household != null
+                    ? HouseholdSnapshot()
+                    : db.Query<SyncMeta>("SELECT * FROM SyncMeta").Select(ToChange).OfType<SyncChange>().ToList();
+                var peers = Devices().ToDictionary(p => p.DeviceId, p => p.LastSeq);
                 return new SyncBatch(FormatVersion, SchemaVersion, state.DeviceId, 0, changes, peers);
             }
 
@@ -616,6 +639,7 @@ namespace MoneyRecord.Services.Sync
                         db.Execute($"DELETE FROM \"{table}\"");
                     db.DeleteAll<SyncMeta>();
                     db.DeleteAll<SyncDirty>();
+                    db.DeleteAll<HouseholdSent>();
                     // What this device had applied from other devices belonged to the data that is gone: the snapshot says where to go on
                     db.Execute("DELETE FROM SyncPeerState WHERE DeviceId <> ?", state.DeviceId);
                     _gids.Clear();

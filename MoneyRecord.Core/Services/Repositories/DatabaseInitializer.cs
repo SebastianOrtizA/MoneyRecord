@@ -321,6 +321,7 @@ namespace MoneyRecord.Services.Repositories
             await db.CreateTableAsync<SyncDirty>();
             await db.CreateTableAsync<SyncPeerState>();
             await db.CreateTableAsync<SyncState>();
+            await db.CreateTableAsync<HouseholdSent>();
             if (await db.FindAsync<SyncState>(1) == null)
                 await db.InsertAsync(new SyncState());
 

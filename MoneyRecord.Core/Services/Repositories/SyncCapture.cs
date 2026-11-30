@@ -29,7 +29,7 @@ namespace MoneyRecord.Services.Repositories
         public static readonly IReadOnlyList<Type> ExcludedTables =
         [
             typeof(ExchangeRate), typeof(TransactionTag),
-            typeof(SyncMeta), typeof(SyncDirty), typeof(SyncPeerState), typeof(SyncState)
+            typeof(SyncMeta), typeof(SyncDirty), typeof(SyncPeerState), typeof(SyncState), typeof(HouseholdSent)
         ];
 
         private const string ApplyingTest = "(SELECT Applying FROM SyncState WHERE Id = 1) = 0";
@@ -101,6 +101,7 @@ namespace MoneyRecord.Services.Repositories
             db.DeleteAll<SyncDirty>();
             db.DeleteAll<SyncMeta>();
             db.DeleteAll<SyncPeerState>();
+            db.DeleteAll<HouseholdSent>();
             db.InsertOrReplace(new SyncState());
         }
     }

@@ -29,6 +29,9 @@ namespace MoneyRecord.Models
         /// </summary>
         public bool IsTravel { get; set; }
 
+        /// <summary>The household partner sees it by name (Stage 26.5); entries in a category that is not shared reach them as "Private".</summary>
+        public bool IsShared { get; set; }
+
         /// <summary>
         /// Gets the displayable icon character from the unicode code
         /// </summary>

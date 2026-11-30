@@ -57,6 +57,9 @@ namespace MoneyRecord.Models
         /// </summary>
         public bool IsDebt { get; set; }
 
+        /// <summary>Shared with the household partner (Stage 26.5), with its transactions and transfers. A debt's hidden account never is.</summary>
+        public bool IsShared { get; set; }
+
         [Ignore]
         public string DisplayIcon => IconHelper.GetAccountDisplayIcon(IconCode);
     }

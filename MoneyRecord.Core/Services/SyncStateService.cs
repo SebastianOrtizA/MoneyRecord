@@ -99,6 +99,7 @@ namespace MoneyRecord.Services
                     meta.Clock = SyncClock.Tick(state, group.Max(d => d.At));
                     meta.DeviceId = state.DeviceId;
                     meta.Dirty = true;
+                    meta.HouseholdDirty = true;
                     db.InsertOrReplace(meta);
                     metas[(table, localId)] = meta;
                     marked++;
