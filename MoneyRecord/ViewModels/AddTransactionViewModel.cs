@@ -1631,12 +1631,18 @@ namespace MoneyRecord.ViewModels
             try
             {
                 // A receipt that came by sync is fetched first; the tile shows the file once it is here
+                var wasMissing = attachment.IsMissingHere;
                 if (await _receiptDownloader.EnsureAsync(attachment) is not { } path)
                     return;
                 // Removed, or the form left, while the file came
                 if (Attachments.IndexOf(attachment) is not (var index and >= 0))
                     return;
-                Attachments[index] = attachment;
+                if (wasMissing)
+                {
+                    // Out and back in: putting the same object in its place leaves the tile as it was drawn
+                    Attachments.RemoveAt(index);
+                    Attachments.Insert(index, attachment);
+                }
                 await _fileOpener.OpenAsync(path, attachment.DisplayName);
             }
             catch (Exception ex)

@@ -507,12 +507,18 @@ namespace MoneyRecord.ViewModels
             try
             {
                 // A receipt that came by sync is fetched first; the tile shows the file once it is here
+                var wasMissing = attachment.IsMissingHere;
                 if (await _receiptDownloader.EnsureAsync(attachment) is not { } path)
                     return;
                 // The sheet may have been closed or moved to another entry while the file came
                 if (SelectedAttachments.IndexOf(attachment) is not (var index and >= 0))
                     return;
-                SelectedAttachments[index] = attachment;
+                if (wasMissing)
+                {
+                    // Out and back in: putting the same object in its place leaves the tile as it was drawn
+                    SelectedAttachments.RemoveAt(index);
+                    SelectedAttachments.Insert(index, attachment);
+                }
 
                 if (attachment.IsPhoto)
                 {
